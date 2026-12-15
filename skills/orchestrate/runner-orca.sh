@@ -251,12 +251,13 @@ runner_open_lane_a() {
 runner_read_cmd()    { echo "\"\$ORCA_CLI_COMMAND\" terminal read --terminal <id> --json"; }
 # Lane LANE's worktree on BRANCH from BASE, a child worktree of the
 # orchestrator's workspace (the pane map's orchestrator line; $MAP is
-# add-lane's), named LABEL, with a terminal of its own, started in it. Orca
-# picks its path (WT is unused), and skips the repo's setup hooks: add-lane
-# installs. A worktree Orca made on any branch but BRANCH is refused before
-# its terminal opens. Prints "<pane> <checkout>"; dies saying what to remove,
+# add-lane's), named LABEL, and its terminal: a tab of the orchestrator's
+# workspace, as lane A's is, started in the worktree. Orca picks its path
+# (WT is unused), and skips the repo's setup hooks: add-lane installs. A
+# worktree Orca made on any branch but BRANCH is refused before its terminal
+# opens. Prints "<pane> <checkout>"; dies saying what to remove,
 # or what to look at first where the run may not own it.
-# shortcut: Orca's own first terminal in the worktree is left as an idle shell, reuse it once `worktree create --json` is known to name its handle.
+# shortcut: Orca's own first terminal in the lane's worktree is left as an idle shell (the lane's tab is in the orchestrator's workspace), close it once `worktree create --json` is known to name its handle.
 runner_open_lane() {
   local branch="$2" base="$3" label="$5" ws out id="" path="" got pane
   # Orca gives a taken branch name a numeric suffix: the lane would commit elsewhere.
@@ -275,11 +276,11 @@ runner_open_lane() {
   # An unread branch proves nothing about who owns it: nothing is named for removal.
   [ -n "$got" ] || die "add-lane: Orca made lane $LANE's worktree $path, but its branch cannot be read: look at it (\"\$ORCA_CLI_COMMAND\" worktree show --worktree $(printf %q "id:$id") --json) and at branch $branch before you remove anything: another process may have taken the branch. Then rerun  $RERUN"
   [ "$got" = "$branch" ] || die "add-lane: Orca made lane $LANE's worktree on branch $got, not $branch: remove it (\"\$ORCA_CLI_COMMAND\" worktree rm --worktree $(printf %q "id:$id") --force) and branch $got, then rerun  $RERUN"
-  read -r pane _ <<< "$(orca_new terminal create --worktree "id:$id" --title "$label" --command "cd $(printf %q "$path")")"
-  [ -n "$pane" ] || die "add-lane: Orca created lane $LANE's worktree $path but no terminal in it: remove it (\"\$ORCA_CLI_COMMAND\" worktree rm --worktree $(printf %q "id:$id") --force) and branch $branch, then rerun  $RERUN"
+  read -r pane _ <<< "$(orca_new terminal create --worktree "id:$ws" --title "$label" --command "cd $(printf %q "$path")")"
+  [ -n "$pane" ] || die "add-lane: Orca created lane $LANE's worktree $path but no terminal for it: remove it (\"\$ORCA_CLI_COMMAND\" worktree rm --worktree $(printf %q "id:$id") --force) and branch $branch, then rerun  $RERUN"
   echo "$pane $path"
 }
-# Each lane has its worktree; there is no grid to place it in.
+# Each lane is a tab of the orchestrator's workspace; there is no grid to place it in.
 runner_place_lane() { echo "$3"; }
 # 0: terminal PANE is open; 3: Orca says its handle is stale, which a closed
 # terminal and a runtime restart alike give (the terminal may be open under a

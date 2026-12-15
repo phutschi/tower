@@ -202,7 +202,7 @@ An Orca chat cannot be split, so each pane gets a tab of its own.
 
 ```
 the orchestrator's workspace (your checkout)
-  tabs:  orchestrator │ lane A │ tower │ dev │ R1 │ R2
+  tabs:  orchestrator │ lane A │ tower │ dev │ R1 │ R2 │ lane B … D
 
   tower tab
   ┌──────────────┐
@@ -211,15 +211,16 @@ the orchestrator's workspace (your checkout)
   │ shell        │
   └──────────────┘
 
-lanes B to D: child worktrees of that workspace, each with its lane's terminal
+lanes B to D: child worktrees of that workspace, each lane's terminal a tab above
 ```
 
 - **Lane A** works in your checkout, in a terminal of the orchestrator's
   workspace, so its work lands on the integration branch without a merge, as
   on herdr.
 - **Lanes B to D** each get a child worktree of the orchestrator's workspace,
-  named for the run and the lane, with their executor in a terminal there.
-  Each worktree shows its agent's status in Orca's sidebar.
+  named for the run and the lane. Their executor runs in a terminal tab of the
+  orchestrator's workspace as lane A's is, started in the lane's worktree,
+  so the whole run is one workspace's tabs.
 - **tower** is a tab in the orchestrator's workspace: the console on top and
   an empty shell below, in your checkout.
 - **dev**, when the run has one, is a tab of its own, in lane A's checkout.
