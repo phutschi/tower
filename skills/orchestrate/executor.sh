@@ -278,6 +278,7 @@ start_agent_with_trust_retry() {
     2) return 1 ;;
   esac
   echo "agent start: $name exited again after it was started once more in pane $pane; read the pane for why, then start it again" >&2
+  pane_says "$pane" >&2
   return 1
 }
 
@@ -303,10 +304,22 @@ until_ready() {
     echo "agent start: $(runner_name) cannot say whether $name runs in $pane after $checks checks" >&2
   elif [ "$state" = shell ]; then
     echo "agent start: $name's terminal $pane shows a shell, not the agent, after $checks checks: its launch did not run, or it exited; read the terminal for why, then start it again" >&2
+    pane_says "$pane" >&2
   else
     echo "agent start: $name does not accept input in pane $pane after $checks checks ($state); it is left running in $pane: brief it once  $(runner_ready_hint "$name"), or end it and start it again" >&2
+    pane_says "$pane" >&2
   fi
   return 2
+}
+# What PANE shows last, for a start that failed: a launch that exited with an
+# error (a launcher refusing the model, say) leaves its words there. Its last
+# 5 lines that are not blank, indented under a heading; nothing when the
+# runner cannot read the pane, or it is blank.
+pane_says() {
+  local t; t=$(runner_pane_tail "$1" 30 2>/dev/null | grep -v '^[[:space:]]*$' | tail -5) || t=""
+  [ -n "$t" ] || return 0
+  echo "  $1 shows:"
+  printf '%s\n' "$t" | sed 's/^/    /'
 }
 
 # NAME's readiness: ready (idle or working, and interactive_ready), gone,

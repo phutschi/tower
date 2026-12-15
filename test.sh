@@ -247,14 +247,14 @@ if section executor; then
   T=$(printf '\t')
   assert_eq "reviewer: both kinds, a claude lane gets codex on gpt-6-astra" "$(rev claude)" "codex${T}gpt-6-astra${T}"
   assert_eq "reviewer: both kinds, a codex lane gets claude on claude-opus-5-5" "$(EXECUTOR_KIND=codex rev codex)" "claude${T}claude-opus-5-5${T}"
-  assert_eq "reviewer: claude only, a claude lane gets claude on claude-fable-5-1 with a note" \
-    "$(CODEX_STUB=absent rev claude)" "claude${T}claude-fable-5-1${T}fallback: codex is not installed, so claude reviews claude"
+  assert_eq "reviewer: claude only, a claude lane gets claude on claude-fable-5-2 with a note" \
+    "$(CODEX_STUB=absent rev claude)" "claude${T}claude-fable-5-2${T}fallback: codex is not installed, so claude reviews claude"
   assert_eq "reviewer: codex only, a codex lane gets codex on the executor's model with a note" \
     "$(CLAUDE_STUB=absent EXECUTOR_KIND=codex EXECUTOR_MODEL=gpt-6-astra-mini rev codex)" "codex${T}gpt-6-astra-mini${T}fallback: claude is not installed, so a fresh codex agent reviews codex"
   assert_eq "reviewer: a codex lane's own model beats EXECUTOR_MODEL in the fallback" \
     "$(CLAUDE_STUB=absent EXECUTOR_KIND=codex EXECUTOR_MODEL=x rev "codex lane-m")" "codex${T}lane-m${T}fallback: claude is not installed, so a fresh codex agent reviews codex"
-  assert_eq "reviewer: a claude lane's model does not change its Reviewer" "$(CODEX_STUB=absent rev "claude lane-m")" "claude${T}claude-fable-5-1${T}fallback: codex is not installed, so claude reviews claude"
-  assert_eq "reviewer: REVIEWER_KIND=claude forces its own kind on a claude lane" "$(REVIEWER_KIND=claude rev claude)" "claude${T}claude-fable-5-1${T}"
+  assert_eq "reviewer: a claude lane's model does not change its Reviewer" "$(CODEX_STUB=absent rev "claude lane-m")" "claude${T}claude-fable-5-2${T}fallback: codex is not installed, so claude reviews claude"
+  assert_eq "reviewer: REVIEWER_KIND=claude forces its own kind on a claude lane" "$(REVIEWER_KIND=claude rev claude)" "claude${T}claude-fable-5-2${T}"
   assert_eq "reviewer: REVIEWER_KIND=codex on a codex lane"   "$(EXECUTOR_KIND=codex EXECUTOR_MODEL=gpt-6-astra-mini REVIEWER_KIND=codex rev codex)" "codex${T}gpt-6-astra-mini${T}"
   assert_eq "reviewer: REVIEWER_MODEL overrides the model"   "$(REVIEWER_MODEL=gpt-6-astra-pro rev claude)" "codex${T}gpt-6-astra-pro${T}"
   assert_eq "reviewer: REVIEWER_MODEL overrides a fallback's model" "$(CODEX_STUB=absent REVIEWER_MODEL=sonnet rev claude)" "claude${T}sonnet${T}fallback: codex is not installed, so claude reviews claude"
@@ -287,6 +287,14 @@ if section executor; then
   assert_match "orca: never listed, its TUI busy: the start fails, saying so" "$out" 'acme-lane-a does not accept input in pane term-1 after 2 checks \(unknown\)'
   assert_match "orca: ... and how to see when it does, with orca" "$out" 'brief it once  "\$ORCA_CLI_COMMAND" agent list --json  shows it waiting or done'
   assert_nomatch "orca: ... naming no herdr command" "$out" 'herdr'
+  # A launch that exits with an error (a launcher refusing the model, say)
+  # leaves its words above a shell: the failed start shows them.
+  rm -f "$S"/term-*; echo unlisted-shell > "$S/term-1"
+  printf "launcher: Role 'review' does not allow model 'm'; allowed: a, b\nacme \$ \n" > "$S/term-1.tail"
+  out=$(ostart claude READY_WAIT_SECONDS=2)
+  assert_match "orca: a launch that exited with an error: the start fails" "$out" 'exit=1$'
+  assert_match "orca: ... saying the terminal shows a shell" "$out" "acme-lane-a's terminal term-1 shows a shell, not the agent"
+  assert_match "orca: ... and what the launch said" "$out" "^    launcher: Role 'review' does not allow model 'm'; allowed: a, b$"
   # A wait Orca cannot answer (an RPC error, not an unsatisfied wait) says
   # nothing about the agent: unreadable.
   echo unlisted-waitfail > "$S/term-1"
@@ -585,7 +593,7 @@ if section detect; then
   r=$(fixture_repo contract-switches)
   assert_eq "switches: the file's values are used" \
     "$(detect_in "$r" 'switches_line')" \
-    "TASK_REVIEW=off LANE_REVIEW=off PREFLIGHT=off STATIC_BASELINE=off PR=ready METHOD=plain REVIEWER_KIND=claude REVIEWER_MODEL=claude-fable-5-1 REVIEWER_BY_CREDITS=off REVIEWER_CREDITS_MIN=20 REVIEW_AREAS=security,spec SUITE_SKIP=build PR_TEMPLATE=.github/pull_request_template.md TRIAGE=auto GUIDED_REVIEW=on NOTIFY="
+    "TASK_REVIEW=off LANE_REVIEW=off PREFLIGHT=off STATIC_BASELINE=off PR=ready METHOD=plain REVIEWER_KIND=claude REVIEWER_MODEL=claude-fable-5-2 REVIEWER_BY_CREDITS=off REVIEWER_CREDITS_MIN=20 REVIEW_AREAS=security,spec SUITE_SKIP=build PR_TEMPLATE=.github/pull_request_template.md TRIAGE=auto GUIDED_REVIEW=on NOTIFY="
   assert_eq "switches: the environment wins over the file" \
     "$(PR=off METHOD=tdd SUITE_SKIP=lint,test REVIEWER_KIND=codex TRIAGE=ask detect_in "$r" 'echo "$PR $METHOD $SUITE_SKIP $REVIEWER_KIND $TASK_REVIEW $TRIAGE"')" \
     "off tdd lint,test codex off ask"
@@ -827,9 +835,9 @@ if section bootstrap; then
     assert_nomatch "pane checks: the info line is on stderr" "$(cd "$(fixture_repo contract-lines)" && "$KIT/bootstrap.sh" "$TMP/run-lines2" "Lines" main 2>/dev/null)" '^info:'
     r=$(fixture_repo bun-vitest); RUN="$TMP/run-fallback"; reset_stub
     out=$(CODEX_STUB=absent boot "$r" "$RUN" "Fallback" main)
-    assert_match "reviewer: a fallback is in the pane map" "$(cat "$RUN/panes.txt")" '^reviewer: +kind claude, model claude-fable-5-1 \(fallback: codex is not installed'
-    assert_match "reviewer: a fallback is printed"         "$out" '^reviewer: +kind claude, model claude-fable-5-1 \(fallback: '
-    assert_match "reviewer: a fallback goes to the record" "$(notes "$RUN")" '^reviewer: kind claude, model claude-fable-5-1 \(fallback: '
+    assert_match "reviewer: a fallback is in the pane map" "$(cat "$RUN/panes.txt")" '^reviewer: +kind claude, model claude-fable-5-2 \(fallback: codex is not installed'
+    assert_match "reviewer: a fallback is printed"         "$out" '^reviewer: +kind claude, model claude-fable-5-2 \(fallback: '
+    assert_match "reviewer: a fallback goes to the record" "$(notes "$RUN")" '^reviewer: kind claude, model claude-fable-5-2 \(fallback: '
     r=$(fixture_repo bun-vitest)
     out=$(CODEX_STUB=absent REVIEWER_KIND=codex boot "$r" "$TMP/run-forced" "Forced" main)
     assert_match "reviewer: bootstrap refuses a forced kind that is not installed" "$out" 'REVIEWER_KIND=codex, but codex is not installed'
@@ -1773,7 +1781,7 @@ if section add-reviewer; then
     cr=$(fixture_repo contract-switches); mkdir -p "$cr/sub"; RUNS="$TMP/run-review-sub"
     (cd "$cr" && "$KIT/bootstrap.sh" "$RUNS" "Sub" main >/dev/null 2>&1); reset_stub
     out=$(cd "$cr/sub" && "$KIT/add-reviewer.sh" "$RUNS" R1 claude "From a subdir" "$RUNS/findings/sub.json" 2>&1)
-    assert_match "from a subdirectory: the repo contract's REVIEWER_KIND and model are used" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start contract-switches-r1-1 --kind claude --pane [^ ]+ -- --model claude-fable-5-1$'
+    assert_match "from a subdirectory: the repo contract's REVIEWER_KIND and model are used" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start contract-switches-r1-1 --kind claude --pane [^ ]+ -- --model claude-fable-5-2$'
     assert_match "from a subdirectory: the tab opens in the repo root" "$(cat "$HERDR_STUB_LOG")" "^herdr tab create --workspace ws-0 --cwd $cr --label"
     RUNK="$TMP/run-review-switches"; reset_stub
     r=$(fixture_repo bun-vitest); (cd "$r" && REVIEWER_KIND=claude REVIEWER_MODEL=claude-sonnet-5 "$KIT/bootstrap.sh" "$RUNK" "Switches" main >/dev/null 2>&1); reset_stub
@@ -2402,7 +2410,7 @@ if section cursor-reviewer; then
   assert_eq "cursor lane, claude and codex absent: a fresh cursor agent, with a note" "$(CLAUDE_STUB=absent CODEX_STUB=absent rev cursor)" \
     "cursor${T}grok-4.7-high-fast${T}fallback: claude and codex are not installed, so a fresh cursor agent reviews cursor"
   assert_eq "claude lane, codex absent: never cursor, claude as before" "$(CODEX_STUB=absent rev claude)" \
-    "claude${T}claude-fable-5-1${T}fallback: codex is not installed, so claude reviews claude"
+    "claude${T}claude-fable-5-2${T}fallback: codex is not installed, so claude reviews claude"
   assert_eq "codex lane, claude absent: never cursor, codex as before" "$(CLAUDE_STUB=absent EXECUTOR_KIND=codex rev codex)" \
     "codex${T}gpt-6-astra${T}fallback: claude is not installed, so a fresh codex agent reviews codex"
   for lane in claude codex cursor; do
@@ -2520,7 +2528,7 @@ SH
   assert_eq "guard off: the Reviewer as without credits" "$(rev claude)" "codex${T}gpt-6-astra${T}"
   assert_eq "guard off: no probe runs" "$(cat "$CG/probes.log")" ""
   assert_eq "guard on: a claude lane with codex at 12% is reviewed by claude, noted" "$(REVIEWER_BY_CREDITS=on rev claude)" \
-    "claude${T}claude-fable-5-1${T}reviewer: skipped codex, 12% credits left; fallback: codex is low on credits, so claude reviews claude"
+    "claude${T}claude-fable-5-2${T}reviewer: skipped codex, 12% credits left; fallback: codex is low on credits, so claude reviews claude"
   reset_stub; out=$(rev cursor)
   assert_nomatch "guard off: ... not even codex's app-server" "$(cat "$HERDR_STUB_LOG")" '^codex app-server'
   left claude 5; left codex 50
@@ -2563,7 +2571,7 @@ SH
   # A preflight slot: claude on Fable while its credits last, whatever the
   # guard switch says; below them another kind, and with none, claude on Opus.
   pre() { : > "$CG/probes.log"; CREDITS_FAKES="$CG/bin" HOME="$TMP/cg-home" in_kit ". \"\$KIT/executor.sh\"; preflight_reviewer $1"; }
-  assert_eq "preflight: claude with credits reviews on Fable, for any lane kind" "$(pre codex)" "claude${T}claude-fable-5-1${T}"
+  assert_eq "preflight: claude with credits reviews on Fable, for any lane kind" "$(pre codex)" "claude${T}claude-fable-5-2${T}"
   assert_match "preflight: ... after a probe, the guard switch off" "$(cat "$CG/probes.log")" '^security '
   left claude 5; left codex 50
   assert_eq "preflight: claude low, codex reviews on its Reviewer model" "$(pre claude)" "codex${T}gpt-6-astra${T}reviewer: skipped claude, 5% credits left"
@@ -2573,7 +2581,7 @@ SH
   left cursor 3
   assert_eq "preflight: every kind low, claude reviews on Opus" "$(pre claude)" \
     "claude${T}claude-opus-5-5${T}reviewer: skipped claude, 5% credits left; reviewer: skipped codex, 9% credits left; reviewer: skipped cursor, 3% credits left; fallback: no other kind has credits, so claude reviews on claude-opus-5-5"
-  assert_eq "preflight: REVIEWER_KIND=claude is Fable" "$(REVIEWER_KIND=claude pre codex)" "claude${T}claude-fable-5-1${T}"
+  assert_eq "preflight: REVIEWER_KIND=claude is Fable" "$(REVIEWER_KIND=claude pre codex)" "claude${T}claude-fable-5-2${T}"
   assert_eq "preflight: ... and no probe runs" "$(cat "$CG/probes.log")" ""
   assert_eq "preflight: REVIEWER_MODEL replaces the model" "$(REVIEWER_MODEL=m pre claude | cut -f1,2)" "claude${T}m"
   assert_eq "preflight: claude not installed, the lane order picks" "$(CLAUDE_STUB=absent pre claude | cut -f1,2)" "codex${T}gpt-6-astra"
@@ -4167,6 +4175,7 @@ EOF
   assert_nomatch "no launcher: no research tab line" "$(cat "$RUN/panes.txt")" '^research tab:'
   reset_stub; (cd "$r" && REVIEW_STAGE=preflight "$KIT/add-reviewer.sh" "$RUN" R1 claude "Preflight R1" "$RUN/findings/p1.json" >/dev/null 2>&1)
   assert_match "no launcher: a claude Reviewer starts as before" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-1 --kind claude --pane pane-[0-9]+ -- --model [^ ]+$'
+  assert_nomatch "no launcher: no role asked about its model" "$(cat "$HERDR_STUB_LOG")" '^claude .*--dry-run'
 
   # The launcher there, and this session not an orchestrator: refused first.
   for who in CLAUDE_ROUTER_ROLE=code CLAUDE_STUB_ROLE=1; do
@@ -4230,6 +4239,30 @@ EOF
   reset_stub; review R1 claude "Lane review A" "$RUN/findings/a.json" A >/dev/null
   assert_match "a codex Reviewer: no role" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-2 --kind codex '
   assert_nomatch "a codex Reviewer: ... no role, no topic" "$(cat "$HERDR_STUB_LOG")" '--role|--topic'
+  # The review role may not allow a Reviewer's model (the launcher's
+  # allowlist): the launcher is asked first, starting no session (--dry-run).
+  # The kit's default refused, claude reviews on REVIEWER_MODEL_CLAUDE when
+  # the role allows that, saying so; any other refusal stops before anything
+  # is written, with the launcher's words (its allowed models).
+  echo gone > "$S/bun-vitest-r1-2"
+  reset_stub; out=$(CLAUDE_STUB_ROLE_MODELS=claude-opus-5-5,claude-sonnet-5-5 REVIEW_STAGE=preflight review R1 claude "Preflight R1 again" "$RUN/findings/p2.json"; echo "exit=$?")
+  assert_match "role refuses the preflight default: the launcher asked, no session" "$(cat "$HERDR_STUB_LOG")" '^claude --role review --model claude-fable-5-2 --dry-run$'
+  assert_match "role refuses the preflight default: claude reviews on REVIEWER_MODEL_CLAUDE" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-3 --kind claude --pane pane-[0-9]+ -- --model claude-opus-5-5 --role review --topic r1$'
+  assert_match "role refuses the preflight default: ... saying so" "$out" 'reviewer: the review role does not allow claude-fable-5-2, so claude reviews on claude-opus-5-5'
+  assert_match "role refuses the preflight default: ... in the record" "$(notes "$RUN")" '^reviewer: the review role does not allow claude-fable-5-2, so claude reviews on claude-opus-5-5$'
+  assert_match "role refuses the preflight default: ... and in the pane map" "$(cat "$RUN/panes.txt")" '^reviewer R1: .*kind claude, model claude-opus-5-5, review "Preflight R1 again"'
+  refused() {  # MODEL ENV...: a Reviewer on MODEL, which the review role refuses
+    local model=$1 title="Refused $1"; shift; echo gone > "$S/bun-vitest-r1-3"
+    reset_stub; out=$(env "$@" REVIEW_STAGE=preflight bash -c 'cd "$1" && "$KIT/add-reviewer.sh" "$2" R1 claude "$3" "$2/findings/x.json" 2>&1; echo "exit=$?"' _ "$r" "$RUN" "$title")
+    assert_match "$title: refused before the start" "$out" "add-reviewer: the Claude launcher's review role does not allow $model"
+    assert_match "$title: ... with the role's allowed models" "$out" "allowed: claude-haiku-5-5"
+    assert_match "$title: ... and fails" "$out" 'exit=1$'
+    assert_nomatch "$title: ... no agent start" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start'
+    assert_eq "$title: ... no board task" "$(board "$RUN" "[t['id'] for t in d['tasks'] if t['title'] == '$title']")" "[]"
+  }
+  # The default and REVIEWER_MODEL_CLAUDE both refused; a model chosen (REVIEWER_MODEL).
+  refused claude-fable-5-2 CLAUDE_STUB_ROLE_MODELS=claude-haiku-5-5
+  refused "claude-opus-5-5" CLAUDE_STUB_ROLE_MODELS=claude-haiku-5-5 REVIEWER_MODEL=claude-opus-5-5
 
   # Lane A in a role its tasks name; a lane that mixes them refused at bootstrap.
   r=$(fixture_repo bun-vitest); RUN="$TMP/run-roles-a2"; reset_stub

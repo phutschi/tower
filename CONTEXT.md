@@ -128,8 +128,9 @@ The role a Claude launcher starts a claude session in (`claude --role <role>`):
 its models, MCP servers and permissions. The orchestrate kit passes one to
 every claude session it starts when the launcher is installed — a lane's from
 its plan tasks' `Role:` lines (else `code`), `review` for a Reviewer — and
-runs only in an `orchestrator` session. Not a **Role**, which maps a part of
-the workflow to a model.
+runs only in an `orchestrator` session. A role may allow only some models;
+the launcher's `--dry-run` says whether it allows one, starting nothing. Not
+a **Role**, which maps a part of the workflow to a model.
 _Avoid_: role (alone), persona
 
 **Model**:

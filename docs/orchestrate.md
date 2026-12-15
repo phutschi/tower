@@ -336,7 +336,7 @@ by preflight on the strongest model. In this order:
    `REVIEWER_MODEL_<KIND>` (by default codex on gpt-6-astra, claude on
    claude-opus-5-5, cursor on grok-4.7-high-fast). With no candidate
    installed, the lane's own kind reviews in a fresh agent (claude on
-   claude-fable-5-1, codex on the reviewed lane's model, cursor on
+   claude-fable-5-2, codex on the reviewed lane's model, cursor on
    grok-4.7-high-fast), with a fallback note; bootstrap prints the choice on
    its `reviewer:` line. The credit guard (below) can skip a candidate that is
    nearly out of quota. Reviewers only report. The orchestrator triages their
@@ -361,10 +361,12 @@ by preflight on the strongest model. In this order:
    the repo's full suite, then agent review by area. R1 runs the checks and
    reviews the spec and problems between lanes; R2 reviews security,
    performance, error handling and structure. Both run on claude's
-   `PREFLIGHT_MODEL_CLAUDE` (claude-fable-5-1). claude's credits are always
+   `PREFLIGHT_MODEL_CLAUDE` (claude-fable-5-2). claude's credits are always
    probed here: below `REVIEWER_CREDITS_MIN` % another installed kind with
    credits reviews on its Reviewer model (codex, then cursor), and with
-   none, claude on `REVIEWER_MODEL_CLAUDE` (claude-opus-5-5). `/tower:preflight` is also a skill of
+   none, claude on `REVIEWER_MODEL_CLAUDE` (claude-opus-5-5); so does a
+   run whose `review` session role does not allow the preflight model
+   (Session roles, below). `/tower:preflight` is also a skill of
    its own: run it on any branch, in any session.
 5. **One table, one reply.** The orchestrator shows you every finding in
    one table with a suggested outcome: fix, accept, follow-up or reject.
@@ -581,8 +583,14 @@ kit starts then gets `--role` and `--topic`:
 - a Reviewer, in a lane review or a preflight slot: `review`, topic `r1` or
   `r2`.
 
-`--model` is passed as before, and must be one the role allows. Codex and
-cursor sessions get neither flag. Without the launcher a run is as before;
+`--model` is passed as before, and must be one the role allows. Before a
+claude Reviewer starts, add-reviewer asks the launcher, starting no session
+(`claude --role review --model <model> --dry-run`). When the role refuses the
+kit's default (`PREFLIGHT_MODEL_CLAUDE`, `REVIEWER_MODEL_CLAUDE_SELF`), claude
+reviews on `REVIEWER_MODEL_CLAUDE` if the role allows that, with a tower note
+saying so; any other refusal (a `REVIEWER_MODEL` it does not allow) fails the
+call before anything is written, with the launcher's reason, which names the
+models the role allows. Codex and cursor sessions get neither flag. Without the launcher a run is as before;
 the pane map's `roles:` line and one tower note say `off` and why.
 
 ## The credit guard

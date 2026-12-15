@@ -10,15 +10,17 @@ EXECUTOR_MODEL_CODEX=gpt-6-astra
 EXECUTOR_MODEL_CURSOR=grok-4.7-high-fast
 
 # The Reviewer's model, per the Reviewer's kind; _CLAUDE_SELF when claude
-# reviews a claude lane.
+# reviews a claude lane. In a run with session roles, a claude Reviewer on a
+# _SELF or PREFLIGHT model the review role does not allow runs on
+# REVIEWER_MODEL_CLAUDE instead (add-reviewer.sh): keep that one allowed.
 REVIEWER_MODEL_CLAUDE=claude-opus-5-5
 REVIEWER_MODEL_CODEX=gpt-6-astra
 REVIEWER_MODEL_CURSOR=grok-4.7-high-fast
-REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-1
+REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-2
 
 # A preflight slot's model when claude reviews there (add-reviewer.sh
 # REVIEW_STAGE=preflight): the strongest one, for the one whole-branch review.
-PREFLIGHT_MODEL_CLAUDE=claude-fable-5-1
+PREFLIGHT_MODEL_CLAUDE=claude-fable-5-2
 
 # The spec and quality reviewer models tower records for a run, per the run's
 # executor kind: the ones a lane's per-task reviews use.

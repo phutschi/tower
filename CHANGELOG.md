@@ -12,6 +12,19 @@ All notable changes to this project are documented here. The format follows
   (lane A's, when the orchestrator's workspace is one) may write the common
   git dir's `worktrees` and `modules`, so preflight's `look.sh` can add and
   remove its temp worktree. Its hooks and config stay out of reach.
+- `/tower:orchestrate` with session roles: before a claude Reviewer starts,
+  the launcher is asked, starting no session, whether the `review` role
+  allows its model. When the role refuses the kit's default, claude reviews on
+  `REVIEWER_MODEL_CLAUDE`, with a tower note; any other refusal stops
+  add-reviewer before anything is written, naming the models the role allows.
+  A start that fails now shows what its terminal says last (a launch that
+  exited with an error), not only "does not accept input".
+
+### Changed
+
+- The default preflight model (`PREFLIGHT_MODEL_CLAUDE`) and the model of a
+  claude Reviewer of a claude lane (`REVIEWER_MODEL_CLAUDE_SELF`) are
+  `claude-fable-5-2`, the current Fable.
 
 ## [0.6.0] — 2026-11-23
 

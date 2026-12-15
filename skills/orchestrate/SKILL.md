@@ -36,7 +36,10 @@ the user to start one with `claude --role orchestrator` and run the skill
 there; `bootstrap.sh` refuses the same way, before it creates anything.
 Every claude session the kit then starts gets a session role and a topic:
 a lane the role its plan tasks name in `Role: <role>` lines (`code` when none
-does), a Reviewer `review` (`roles.sh`). Without the launcher nothing changes:
+does), a Reviewer `review` (`roles.sh`). A claude Reviewer's model is checked
+against the review role first: the kit's default refused, it runs on
+`REVIEWER_MODEL_CLAUDE` with a note; any other refusal fails add-reviewer
+before anything is written, naming the models the role allows. Without the launcher nothing changes:
 the pane map's `roles:` line and one tower note say `off`.
 
 ## Two openings

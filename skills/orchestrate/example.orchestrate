@@ -48,7 +48,7 @@ CHECK_CMD="bun run check"
 # REVIEWER_MODEL_CLAUDE=claude-opus-5-5
 # REVIEWER_MODEL_CODEX=gpt-6-astra
 # REVIEWER_MODEL_CURSOR=grok-4.7-high-fast
-# REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-1
+# REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-2
 
 # The spec and quality reviewer models: tower records them for the run, and
 # each lane's per-task reviews use them. Defaults per the run's executor
