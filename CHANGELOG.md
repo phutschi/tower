@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `/tower:orchestrate` on Orca: a codex Reviewer whose checkout is a worktree
+  (lane A's, when the orchestrator's workspace is one) may write the common
+  git dir's `worktrees` and `modules`, so preflight's `look.sh` can add and
+  remove its temp worktree. Its hooks and config stay out of reach.
+
 ## [0.6.0] — 2026-11-23
 
 ### Added

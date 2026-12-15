@@ -462,6 +462,14 @@ agent"
     assert_match "AGENT_LOOK in the main checkout: added as a dir" "$log" "--add-dir /state/look( |\$)"
     log=$(start_in "$wt" AGENT_LOOK=/state/look)
     assert_match "AGENT_LOOK in a worktree: one of the writable roots" "$log" 'writable_roots=\[.*"/state/look".*\]'
+    # A Reviewer whose checkout is itself a worktree (lane A on Orca): look's
+    # git worktree add and remove write the common dir's worktrees/ (and
+    # modules/ for submodules), never its hooks or config.
+    assert_match "AGENT_LOOK in a worktree: the common dir's worktrees/ and modules/ are writable" "$log" \
+      "writable_roots=\\[\"/run/x\",\"$C/objects\",\"$C/refs\",\"$C/logs\",\"$C/packed-refs\",\"$C/packed-refs\\.lock\",\"$C/packed-refs\\.new\",\"$C/worktrees/some-branch\",\"$C/worktrees\",\"$C/modules\",\"/state/look\"\\]( |\$)"
+    assert_nomatch "AGENT_LOOK in a worktree: not the common dir's hooks or config" "$log" "\"$C(/hooks|/config)?\""
+    log=$(start_in "$wt")
+    assert_nomatch "codex worktree lane: not the common dir's worktrees/ or modules/" "$log" "\"$C/(worktrees|modules)\""
     log=$(start_in "$r" AGENT_LOOK=/state/look)
     assert_match "AGENT_LOOK: the run dir reaches look as TOWER_RUN" "$log" '-c shell_environment_policy\.set\.TOWER_RUN="/run/x"( |$)'
     log=$(start_in "$r")

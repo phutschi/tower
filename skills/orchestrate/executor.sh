@@ -21,7 +21,10 @@
 #           B-D) gets only objects, refs, logs, packed-refs(.lock, .new) and
 #           its own worktrees/<lane> (sandbox_workspace_write.writable_roots,
 #           which replaces any the user's codex config sets): hooks and config
-#           stay read-only. AGENT_CHECKOUT (default: the current directory) is
+#           stay read-only. A Reviewer (AGENT_LOOK, below) whose checkout is a
+#           worktree (lane A's on Orca) also gets the common dir's worktrees/
+#           and modules/: look's git worktree add and remove write there.
+#           AGENT_CHECKOUT (default: the current directory) is
 #           the agent's checkout, which decides this; add-lane.sh and
 #           bootstrap.sh set it. A lane in the main checkout (lane A, and
 #           a Reviewer, which works there) keeps its index, HEAD and rebase
@@ -158,10 +161,13 @@ agent_args() {
         [ -z "${AGENT_LOOK:-}" ] || extra+=(--add-dir "$AGENT_LOOK")
       else
         # These roots replace any in the user's codex config, and the run dir
-        # is listed here too in case they replace --add-dir's.
+        # is listed here too in case they replace --add-dir's. A Reviewer
+        # (AGENT_LOOK) also gets what look's git worktree add and remove
+        # write in the common dir: its worktrees/, and modules/ for
+        # submodules; still not its hooks or config.
         for p in ${RUN_DIR:+"$RUN_DIR"} "$common/objects" "$common/refs" "$common/logs" \
           "$common/packed-refs" "$common/packed-refs.lock" "$common/packed-refs.new" "$gitdir" \
-          ${AGENT_LOOK:+"$AGENT_LOOK"}; do
+          ${AGENT_LOOK:+"$common/worktrees" "$common/modules" "$AGENT_LOOK"}; do
           roots+="${roots:+,}$(toml_string "$p")"
         done
         extra+=(-c "sandbox_workspace_write.writable_roots=[$roots]")

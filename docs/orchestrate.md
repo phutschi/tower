@@ -546,8 +546,11 @@ check off. Outside its checkout it may write the run dir and what a commit
 needs in the repo's common git dir. A lane in a worktree (lanes B-D) gets only
 `objects`, `refs`, `logs`, `packed-refs` and its own `worktrees/<lane>`, so the
 repo's hooks and config stay out of its reach; these writable roots replace any
-set in your codex config. Lane A and the Reviewers work
-in the main checkout, whose index, HEAD and rebase and stash state live in the
+set in your codex config. A codex Reviewer whose checkout is a worktree (lane
+A's is one on Orca) also gets the common git dir's `worktrees` and `modules`,
+which preflight's `look.sh` writes when it adds and removes its temp worktree.
+Lane A and the Reviewers work
+in the main checkout (on herdr), whose index, HEAD and rebase and stash state live in the
 common git dir itself, so a codex agent there gets the whole common git dir.
 Its sandbox then does not contain `.git/hooks` or `.git/config`: a hook or a
 `core.fsmonitor` it writes runs outside the sandbox on the next git command,
