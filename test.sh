@@ -953,7 +953,8 @@ fi
 if section add-lane; then
   if [ "${RUNNER:-herdr}" = orca ]; then
   # Orca: a lane is a child worktree of the orchestrator's workspace, its
-  # executor in a terminal there; Orca picks the worktree's path.
+  # executor in a terminal tab of the orchestrator's workspace, started in the
+  # lane's checkout; Orca picks the worktree's path.
   r=$(fixture_repo bun-vitest); RUN="$TMP/run-orca-lanes"; reset_stub; WS="repo-0::$r"
   (cd "$r" && "$KIT/bootstrap.sh" "$RUN" "Orca lanes" main "$KIT/example-tasks.tsv" >/dev/null 2>&1)
   lane() { (cd "$r" && "$KIT/add-lane.sh" "$RUN" "$@" 2>&1); }
@@ -964,7 +965,8 @@ if section add-lane; then
   assert_match "orca B: a child worktree of the orchestrator's workspace" "$log" "^orca worktree create --name bun-vitest-lane-b --branch feat/b --base-branch main --parent-worktree id:$WS --setup skip --json$"
   wt=$(sed -nE 's/^lane B: .* checkout (.*), model .*/\1/p' "$RUN/panes.txt")
   assert_eq "orca B: its checkout is the worktree Orca made" "$wt" /orca-stub/worktrees/wt-4
-  assert_match "orca B: its executor in a terminal of that worktree" "$log" '^orca terminal create --worktree id:repo-0::/orca-stub/worktrees/wt-4 --title bun-vitest-lane-b --command cd /orca-stub/worktrees/wt-4 --json$'
+  assert_match "orca B: its executor in a terminal tab of the orchestrator's workspace, in the lane's checkout" "$log" "^orca terminal create --worktree id:$WS --title bun-vitest-lane-b --command cd /orca-stub/worktrees/wt-4 --json$"
+  assert_nomatch "orca B: ... not in the lane's worktree" "$log" '^orca terminal create --worktree id:repo-0::/orca-stub/worktrees/wt-4 '
   bpane=$(sed -nE 's/^lane B: +([^ ]+).*/\1/p' "$RUN/panes.txt")
   assert_match "orca B: ... the agent started in it" "$log" "^orca terminal send --terminal $bpane --text claude "
   assert_match "orca B: pane map line: the terminal and the worktree" "$map" '^lane B: +term-5 +\(agent "bun-vitest-lane-b", kind claude, branch feat/b, checkout /orca-stub/worktrees/wt-4, model [^,]+, tab lanes\)$'
@@ -1069,7 +1071,7 @@ if section add-lane; then
   : > "$ORCA_STUB_LOG"; out=$(cd "$rs" && ORCA_STUB_WORKTREES="/orca-stub/team repo" "$KIT/add-lane.sh" "$RUNS" B feat/b main 2,3 2>&1; echo "exit=$?"); log=$(cat "$ORCA_STUB_LOG")
   assert_match "orca, a space in the paths: add-lane finishes" "$out" 'exit=0$'
   assert_match "orca, a space in the paths: the whole workspace id is the parent" "$log" "^orca worktree create .* --parent-worktree id:repo-0::$rs --setup skip --json\$"
-  assert_match "orca, a space in the paths: the terminal opens in the whole worktree" "$log" '^orca terminal create --worktree id:repo-0::/orca-stub/team repo/wt-[0-9]+ --title bun-vitest-lane-b --command cd /orca-stub/team\\ repo/wt-[0-9]+ --json$'
+  assert_match "orca, a space in the paths: the terminal opens in the whole workspace, in the whole worktree" "$log" "^orca terminal create --worktree id:repo-0::$rs --title bun-vitest-lane-b --command cd /orca-stub/team\\\\ repo/wt-[0-9]+ --json\$"
   assert_match "orca, a space in the paths: the checkout recorded whole" "$(cat "$RUNS/panes.txt")" '^lane B: +term-[0-9]+ +\(agent "bun-vitest-lane-b", .*checkout /orca-stub/team repo/wt-[0-9]+, model '
   # Orca gives a taken branch name a numeric suffix: an existing branch is
   # refused before any worktree is made, or the lane would commit elsewhere.
