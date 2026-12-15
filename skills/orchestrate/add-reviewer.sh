@@ -94,7 +94,15 @@
 # brief the Reviewer (brief-template.md) and add its agent to watch-lanes.sh.
 #
 # In a run with session roles (the pane map's  roles: on , roles.sh), a claude
-# Reviewer starts with --role review and --topic r1 or r2 (its slot).
+# Reviewer starts with --role review and --topic r1 or r2 (its slot). The
+# launcher is first asked, starting no session, whether the review role allows
+# its model (roles.sh role_allows). When it refuses the kit's default
+# (PREFLIGHT_MODEL_CLAUDE, REVIEWER_MODEL_CLAUDE_SELF), claude reviews on
+# REVIEWER_MODEL_CLAUDE if the role allows that, with the note  reviewer: the
+# review role does not allow <model>, so claude reviews on <model>  (printed and
+# recorded); any other refusal (a REVIEWER_MODEL it does not allow, or both
+# refused) fails the call before anything is written, with the launcher's
+# reason, which names the models the role allows.
 #
 # START_TRIES (environment, default 10): how often an agent start is tried,
 # a second apart, while its new pane's shell is not ready yet (executor.sh).
@@ -193,6 +201,20 @@ EXECUTOR_KIND=$R_KIND; EXECUTOR_MODEL=$R_MODEL
 SESSION_ROLE=""; SESSION_TOPIC=""
 if roles_on "$MAP" && [ "$R_KIND" = claude ]; then
   SESSION_ROLE=review; SESSION_TOPIC=$(echo "$SLOT" | tr 'A-Z' 'a-z')
+  # The review role may not allow the model (roles.sh role_allows): the kit's
+  # default refused, claude reviews on REVIEWER_MODEL_CLAUDE when the role
+  # allows that, with a note; any other refusal stops here, before anything
+  # is written, with the launcher's reason.
+  if ! _why=$(role_allows review "$R_MODEL"); then
+    if [ -z "${REVIEWER_MODEL:-}" ] && _fb=$(model_default REVIEWER_MODEL_CLAUDE 2>/dev/null) \
+      && [ "$_fb" != "$R_MODEL" ] && role_allows review "$_fb" >/dev/null; then
+      R_NOTE="${R_NOTE:+$R_NOTE; }reviewer: the review role does not allow $R_MODEL, so claude reviews on $_fb"
+      R_MODEL=$_fb; EXECUTOR_MODEL=$_fb
+    else
+      die "add-reviewer: the Claude launcher's review role does not allow $R_MODEL (${_why//$'\n'/; }): set REVIEWER_MODEL to a model it allows, then rerun"
+    fi
+  fi
+  unset _why _fb
 fi
 # A codex Reviewer is handed <run-dir>/tmp as a TOML string, which cannot
 # hold a control character: refused before anything is written.

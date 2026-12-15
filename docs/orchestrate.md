@@ -200,6 +200,13 @@ or review lane, or Reviewer. Without roles, every lane is in the lanes tab.
 
 An Orca chat cannot be split, so each pane gets a tab of its own.
 
+The kit opens each terminal with `--focus`: without it, Orca falls back to a
+background terminal when its window cannot adopt the new one, which no tab
+shows and which may run nothing it is sent. Run from an Orca terminal, the
+kit then switches the view back to it, so your view stays where it was; run
+from a chat, the new tab stays in view. A start that fails in a terminal Orca
+has no rendered screen of says it may be a background one.
+
 ```
 the orchestrator's workspace (your checkout)
   tabs:  orchestrator │ lane A │ tower │ dev │ R1 │ R2 │ lane B … D
@@ -336,7 +343,7 @@ by preflight on the strongest model. In this order:
    `REVIEWER_MODEL_<KIND>` (by default codex on gpt-6-astra, claude on
    claude-opus-5-5, cursor on grok-4.7-high-fast). With no candidate
    installed, the lane's own kind reviews in a fresh agent (claude on
-   claude-fable-5-1, codex on the reviewed lane's model, cursor on
+   claude-fable-5-2, codex on the reviewed lane's model, cursor on
    grok-4.7-high-fast), with a fallback note; bootstrap prints the choice on
    its `reviewer:` line. The credit guard (below) can skip a candidate that is
    nearly out of quota. Reviewers only report. The orchestrator triages their
@@ -361,10 +368,12 @@ by preflight on the strongest model. In this order:
    the repo's full suite, then agent review by area. R1 runs the checks and
    reviews the spec and problems between lanes; R2 reviews security,
    performance, error handling and structure. Both run on claude's
-   `PREFLIGHT_MODEL_CLAUDE` (claude-fable-5-1). claude's credits are always
+   `PREFLIGHT_MODEL_CLAUDE` (claude-fable-5-2). claude's credits are always
    probed here: below `REVIEWER_CREDITS_MIN` % another installed kind with
    credits reviews on its Reviewer model (codex, then cursor), and with
-   none, claude on `REVIEWER_MODEL_CLAUDE` (claude-opus-5-5). `/tower:preflight` is also a skill of
+   none, claude on `REVIEWER_MODEL_CLAUDE` (claude-opus-5-5); so does a
+   run whose `review` session role does not allow the preflight model
+   (Session roles, below). `/tower:preflight` is also a skill of
    its own: run it on any branch, in any session.
 5. **One table, one reply.** The orchestrator shows you every finding in
    one table with a suggested outcome: fix, accept, follow-up or reject.
@@ -546,8 +555,11 @@ check off. Outside its checkout it may write the run dir and what a commit
 needs in the repo's common git dir. A lane in a worktree (lanes B-D) gets only
 `objects`, `refs`, `logs`, `packed-refs` and its own `worktrees/<lane>`, so the
 repo's hooks and config stay out of its reach; these writable roots replace any
-set in your codex config. Lane A and the Reviewers work
-in the main checkout, whose index, HEAD and rebase and stash state live in the
+set in your codex config. A codex Reviewer whose checkout is a worktree (lane
+A's is one on Orca) also gets the common git dir's `worktrees` and `modules`,
+which preflight's `look.sh` writes when it adds and removes its temp worktree.
+Lane A and the Reviewers work
+in the main checkout (on herdr), whose index, HEAD and rebase and stash state live in the
 common git dir itself, so a codex agent there gets the whole common git dir.
 Its sandbox then does not contain `.git/hooks` or `.git/config`: a hook or a
 `core.fsmonitor` it writes runs outside the sandbox on the next git command,
@@ -578,8 +590,14 @@ kit starts then gets `--role` and `--topic`:
 - a Reviewer, in a lane review or a preflight slot: `review`, topic `r1` or
   `r2`.
 
-`--model` is passed as before, and must be one the role allows. Codex and
-cursor sessions get neither flag. Without the launcher a run is as before;
+`--model` is passed as before, and must be one the role allows. Before a
+claude Reviewer starts, add-reviewer asks the launcher, starting no session
+(`claude --role review --model <model> --dry-run`). When the role refuses the
+kit's default (`PREFLIGHT_MODEL_CLAUDE`, `REVIEWER_MODEL_CLAUDE_SELF`), claude
+reviews on `REVIEWER_MODEL_CLAUDE` if the role allows that, with a tower note
+saying so; any other refusal (a `REVIEWER_MODEL` it does not allow) fails the
+call before anything is written, with the launcher's reason, which names the
+models the role allows. Codex and cursor sessions get neither flag. Without the launcher a run is as before;
 the pane map's `roles:` line and one tower note say `off` and why.
 
 ## The credit guard

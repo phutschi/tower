@@ -38,6 +38,9 @@ need_runner() {
 #                                  a stale handle may name a terminal still open)
 #   runner_agent_tail NAME PANE LINES
 #   runner_pane_tail PANE LINES    the last LINES of any pane (the dev pane)
+#   runner_pane_note PANE          for a start that failed: what the runner knows about PANE
+#                                  that explains it (Orca: no rendered screen, a background
+#                                  terminal), on stdout; nothing when it knows nothing
 #   runner_name                    the runner's name, for a message
 #   runner_ready_hint NAME         how a human sees NAME accept input
 #   runner_send_text PANE TEXT

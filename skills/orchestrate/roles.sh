@@ -23,9 +23,15 @@
 # one line per task that names one) and the pane map's  roles:  line (on, or
 # off and why), which add-lane.sh and add-reviewer.sh read for the whole run.
 #
+# A role may allow only some models (its allowlist). The launcher's --dry-run
+# starts no session: it prints the launch plan and exits 0, or refuses a model
+# the role does not allow, exiting non-zero with its reason (which names the
+# allowed models). add-reviewer.sh asks it before a claude Reviewer starts
+# (role_allows): a launch the launcher refuses would leave a bare shell.
+#
 # Provides roles_gate, plan_roles PLAN, lane_role SPEC ROLES_TEXT, roles_on MAP,
-# topic_slug TITLE, lane_topic LANE TITLE, lane_first_title LANE and
-# tasks_first_title IDS.
+# topic_slug TITLE, lane_topic LANE TITLE, lane_first_title LANE,
+# tasks_first_title IDS and role_allows ROLE MODEL.
 
 # ROLES=on|off and ROLES_WHY for the off case; dies, saying how to start an
 # orchestrator session, when the launcher is there and this session is not one.
@@ -161,4 +167,14 @@ import json, re, sys
 ids = set(t for t in re.split(r"[,\n]", sys.argv[1]) if t)
 d = json.load(sys.stdin)
 print(next((t["title"] for t in d["tasks"] if t["id"] in ids), ""))' "$1"
+}
+
+# 0 when the launcher would start a claude session in ROLE on MODEL (its
+# --dry-run, which starts none); else 1, the launcher's reason on stdout, its
+# last lines that are not blank.
+role_allows() {
+  local out
+  out=$(claude --role "$1" --model "$2" --dry-run </dev/null 2>&1) && return 0
+  printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -3
+  return 1
 }
