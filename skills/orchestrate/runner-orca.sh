@@ -127,6 +127,16 @@ screen_shows_agent() {
 # Does SCREEN show a bare shell: a prompt on its last line, and no agent's
 # footer words?
 screen_is_shell() { ! screen_shows_agent "$1" && screen_ends_in_shell "$1"; }
+# For an agent start that failed in terminal PANE: when Orca has no rendered
+# screen of it, it may be a background handle, a terminal no tab shows, which
+# may run no input (Orca's create falls back to one when its window cannot
+# adopt the terminal). Said, with what to do; nothing otherwise.
+runner_pane_note() {
+  local src
+  src=$(orca terminal read --terminal "$1" --screen --json 2>/dev/null | jsonq 'd["result"]["terminal"].get("source") or ""' 2>/dev/null) || return 0
+  [ "$src" != screen ] || return 0
+  echo "  Orca has no rendered screen of terminal $1: it may be a background terminal that runs no input (no tab shows it). Look for its tab in Orca; with none, close it (\"\$ORCA_CLI_COMMAND\" terminal close --terminal $1 --json) and start it again"
+}
 orca_screen_shows_agent() { screen_shows_agent "$(orca_screen "$1")"; }   # the same, for terminal PANE's screen
 runner_name() { echo Orca; }
 runner_ready_hint() { echo "\"\$ORCA_CLI_COMMAND\" agent list --json  shows it waiting or done"; }
@@ -205,7 +215,8 @@ runner_send_keys() {
 }
 
 # --- the layout (CONTEXT.md Layout, Orca) -----------------------------------
-# A failing call returns non-zero with Orca's error on stderr.
+# A failing call returns non-zero with Orca's error on stderr. Every terminal
+# the kit opens goes through orca_create (--focus, then the view back).
 
 # orca_new ARGS...: a call that makes a terminal or a split; prints the
 # answer's handle, then its tab, on one line.
@@ -213,6 +224,19 @@ orca_new() {
   local out
   out=$(orca "$@" --json) || { echo "$out" >&2; return 1; }
   echo "$out" | jsonq '(lambda t: "%s %s" % (t["handle"], t["tabId"]))(d["result"].get("terminal") or d["result"]["split"])'
+}
+# orca_create ARGS...: a terminal the kit opens (terminal create ARGS), as
+# orca_new prints it. Created with --focus: without it, Orca falls back to a
+# background handle when its window cannot adopt the terminal, which no tab
+# shows and which may run no input (a send is accepted, nothing runs). The
+# view then goes back to the orchestrator's own terminal (ORCA_TERMINAL_HANDLE,
+# set when it runs in one), so the human's view stays where it was; from a
+# chat there is no handle to go back to, and the new tab stays in view.
+orca_create() {
+  local out
+  out=$(orca_new terminal create "$@" --focus) || return 1
+  [ -z "${ORCA_TERMINAL_HANDLE:-}" ] || orca terminal switch --terminal "$ORCA_TERMINAL_HANDLE" --json >/dev/null 2>&1 || true
+  echo "$out"
 }
 # The orchestrator's workspace, a chat or a terminal alike: the caller's.
 runner_self() {
@@ -230,11 +254,11 @@ runner_workspace() { [ -n "$1" ] && echo "$1"; }
 runner_open_run_panes() {
   local ws="$1" repo="$2" cd console tab shell dev="" devtab=""
   cd="cd $(printf %q "$repo")"
-  read -r console tab <<< "$(orca_new terminal create --worktree "id:$ws" --title tower --command "$cd && $3")" && [ -n "$console" ] || return 1
+  read -r console tab <<< "$(orca_create --worktree "id:$ws" --title tower --command "$cd && $3")" && [ -n "$console" ] || return 1
   read -r shell _ <<< "$(orca_new terminal split --terminal "$console" --direction horizontal --command "$cd")"
   [ -n "$shell" ] || { echo "$console"; return 1; }
   if [ $# -ge 5 ]; then
-    read -r dev devtab <<< "$(orca_new terminal create --worktree "id:$ws" --title dev --command "cd $(printf %q "$repo/$4") && $5")"
+    read -r dev devtab <<< "$(orca_create --worktree "id:$ws" --title dev --command "cd $(printf %q "$repo/$4") && $5")"
     [ -n "$dev" ] || { echo "$console $shell"; return 1; }
   fi
   echo "$console $shell${dev:+ $dev}"
@@ -245,7 +269,7 @@ runner_open_run_panes() {
 # user's checkout). Prints "<pane> <tab>".
 runner_open_lane_a() {
   local pane tab
-  read -r pane tab <<< "$(orca_new terminal create --worktree "id:$1" --title lane-a --command "cd $(printf %q "$2")")" && [ -n "$pane" ] || return 1
+  read -r pane tab <<< "$(orca_create --worktree "id:$1" --title lane-a --command "cd $(printf %q "$2")")" && [ -n "$pane" ] || return 1
   echo "$pane $tab"
 }
 runner_read_cmd()    { echo "\"\$ORCA_CLI_COMMAND\" terminal read --terminal <id> --json"; }
@@ -276,7 +300,7 @@ runner_open_lane() {
   # An unread branch proves nothing about who owns it: nothing is named for removal.
   [ -n "$got" ] || die "add-lane: Orca made lane $LANE's worktree $path, but its branch cannot be read: look at it (\"\$ORCA_CLI_COMMAND\" worktree show --worktree $(printf %q "id:$id") --json) and at branch $branch before you remove anything: another process may have taken the branch. Then rerun  $RERUN"
   [ "$got" = "$branch" ] || die "add-lane: Orca made lane $LANE's worktree on branch $got, not $branch: remove it (\"\$ORCA_CLI_COMMAND\" worktree rm --worktree $(printf %q "id:$id") --force) and branch $got, then rerun  $RERUN"
-  read -r pane _ <<< "$(orca_new terminal create --worktree "id:$ws" --title "$label" --command "cd $(printf %q "$path")")"
+  read -r pane _ <<< "$(orca_create --worktree "id:$ws" --title "$label" --command "cd $(printf %q "$path")")"
   [ -n "$pane" ] || die "add-lane: Orca created lane $LANE's worktree $path but no terminal for it: remove it (\"\$ORCA_CLI_COMMAND\" worktree rm --worktree $(printf %q "id:$id") --force) and branch $branch, then rerun  $RERUN"
   echo "$pane $path"
 }
@@ -302,10 +326,10 @@ runner_open_reviewer_slots() {
   local r1="${4:-}" t1="${5:-}" r2 t2 cd
   cd="cd $(printf %q "$2")"
   if [ -z "$r1" ]; then
-    read -r r1 t1 <<< "$(orca_new terminal create --worktree "id:$1" --title R1 --command "$cd")" && [ -n "$r1" ] || return 1
+    read -r r1 t1 <<< "$(orca_create --worktree "id:$1" --title R1 --command "$cd")" && [ -n "$r1" ] || return 1
     echo "$t1 $r1"; return
   fi
-  read -r r2 t2 <<< "$(orca_new terminal create --worktree "id:$1" --title R2 --command "$cd")" && [ -n "$r2" ] || return 1
+  read -r r2 t2 <<< "$(orca_create --worktree "id:$1" --title R2 --command "$cd")" && [ -n "$r2" ] || return 1
   echo "$t1,$t2 $r1 $r2"
 }
 # A Reviewer that exits leaves its terminal at a shell, which Orca still
@@ -327,6 +351,6 @@ runner_reviewer_pane() {
     esac
   fi
   ws=$(orchestrator_of "$MAP")
-  read -r pane _ <<< "$(orca_new terminal create --worktree "id:$ws" --title "$1" --command "cd $(printf %q "$3")")" && [ -n "$pane" ] || return 1
+  read -r pane _ <<< "$(orca_create --worktree "id:$ws" --title "$1" --command "cd $(printf %q "$3")")" && [ -n "$pane" ] || return 1
   echo "$pane"
 }

@@ -353,7 +353,8 @@ On Orca, the orchestrator's workspace holds lane A, a `tower` tab (console on
 top, shell below), the dev pane in its own tab, and each Reviewer in a tab of
 its own; lanes B to D are child worktrees of that workspace, each lane's
 terminal a tab of the orchestrator's workspace as lane A's is, started in
-the lane's worktree.
+the lane's worktree. Each terminal is created focused (a background one may
+run no input), the view then switched back to the orchestrator's terminal.
 
 **Lane grid**:
 The 2x2 area for lane panes in the lanes tab, on herdr only. It grows in the

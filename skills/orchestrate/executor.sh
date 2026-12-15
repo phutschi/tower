@@ -307,6 +307,7 @@ until_ready() {
     pane_says "$pane" >&2
   else
     echo "agent start: $name does not accept input in pane $pane after $checks checks ($state); it is left running in $pane: brief it once  $(runner_ready_hint "$name"), or end it and start it again" >&2
+    runner_pane_note "$pane" >&2
     pane_says "$pane" >&2
   fi
   return 2

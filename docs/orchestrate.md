@@ -200,6 +200,13 @@ or review lane, or Reviewer. Without roles, every lane is in the lanes tab.
 
 An Orca chat cannot be split, so each pane gets a tab of its own.
 
+The kit opens each terminal with `--focus`: without it, Orca falls back to a
+background terminal when its window cannot adopt the new one, which no tab
+shows and which may run nothing it is sent. Run from an Orca terminal, the
+kit then switches the view back to it, so your view stays where it was; run
+from a chat, the new tab stays in view. A start that fails in a terminal Orca
+has no rendered screen of says it may be a background one.
+
 ```
 the orchestrator's workspace (your checkout)
   tabs:  orchestrator │ lane A │ tower │ dev │ R1 │ R2 │ lane B … D

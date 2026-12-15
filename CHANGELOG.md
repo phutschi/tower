@@ -20,6 +20,12 @@ All notable changes to this project are documented here. The format follows
   A start that fails now shows what its terminal says last (a launch that
   exited with an error), not only "does not accept input".
 
+- `/tower:orchestrate` on Orca opens every terminal with `--focus`, so Orca's
+  window adopts it: without it, Orca could fall back to a background terminal
+  that took input and ran nothing. Run from an Orca terminal, the view then
+  goes back to it. A start that fails in a terminal Orca has no rendered
+  screen of says it may be a background one.
+
 ### Changed
 
 - The default preflight model (`PREFLIGHT_MODEL_CLAUDE`) and the model of a
