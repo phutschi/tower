@@ -39,8 +39,9 @@ a lane the role its plan tasks name in `Role: <role>` lines (`code` when none
 does), a Reviewer `review` (`roles.sh`). A claude Reviewer's model is checked
 against the review role first: the kit's default refused, it runs on
 `REVIEWER_MODEL_CLAUDE` with a note; any other refusal fails add-reviewer
-before anything is written, naming the models the role allows. Without the launcher nothing changes:
-the pane map's `roles:` line and one tower note say `off`.
+before anything is written, naming the models the role allows. Without the
+launcher nothing changes: the pane map's `roles:` line and one tower note say
+`off`.
 
 ## Two openings
 
