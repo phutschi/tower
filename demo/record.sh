@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Record demo.gif: a scripted run of the acme repo inside herdr, with the
-# orchestrator, two lanes and the tower console, all canned (no agent runs).
+# orchestrator, three lanes, the tower console and a strip that says what
+# happens, all canned (no agent runs).
 #
 #   bun run build && demo/record.sh      from the repo root; needs vhs, herdr,
 #                                        node, git and python3
@@ -31,6 +32,15 @@ mkdir -p "$DEMO_DIR/home" "$DEMO_DIR/herdr" "$DEMO_DIR/state" "$DEMO_DIR/config"
 cat > "$DEMO_DIR/herdr/config.toml" <<'TOML'
 onboarding = false
 
+[ui]
+sidebar_start_collapsed = true
+sidebar_collapsed_mode = "hidden"
+hide_tab_bar_when_single_tab = true
+pane_scrollbars = false
+
+[theme]
+name = "terminal"
+
 [terminal]
 default_shell = "/bin/bash"
 shell_mode = "non_login"
@@ -51,12 +61,12 @@ printf '%s\n' "$status" | grep -qF 'status: not running' \
   || { echo "demo: a herdr server already answers on the demo socket; not recording" >&2; exit 1; }
 echo "demo: herdr isolated in $DEMO_DIR"
 
-# The acme repo and its run: six widget tasks, two lanes.
+# The acme repo and its run: eight widget tasks, three lanes.
 git init -q "$DEMO_DIR/acme"
 git -C "$DEMO_DIR/acme" -c user.name=rex -c user.email=someone@example.com commit -q --allow-empty -m init
 git -C "$DEMO_DIR/acme" checkout -qb feature/widgets
 (cd "$DEMO_DIR/acme" && demo_env node "$ROOT/dist/cli.js" init --tasks "$ROOT/demo/tasks.tsv" --title Widgets \
-  --lane A=1-3 --lane B=4-6 --model implementer=opus --model spec-reviewer=sonnet --model quality-reviewer=opus \
+  --lane A=1-3 --lane B=4-6 --lane C=7-8 --model implementer=opus --model spec-reviewer=sonnet --model quality-reviewer=opus \
   --run "$DEMO_DIR/run" </dev/null >/dev/null)
 
 (cd "$ROOT" && demo_env vhs demo.tape)
