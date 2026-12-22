@@ -246,15 +246,15 @@ if section executor; then
   rev() { HOME="$TMP/rev-home" in_kit ". \"\$KIT/executor.sh\"; reviewer_for $1"; }
   T=$(printf '\t')
   assert_eq "reviewer: both kinds, a claude lane gets codex on gpt-6-astra" "$(rev claude)" "codex${T}gpt-6-astra${T}"
-  assert_eq "reviewer: both kinds, a codex lane gets claude on claude-opus-5-5" "$(EXECUTOR_KIND=codex rev codex)" "claude${T}claude-opus-5-5${T}"
-  assert_eq "reviewer: claude only, a claude lane gets claude on claude-fable-5-1 with a note" \
-    "$(CODEX_STUB=absent rev claude)" "claude${T}claude-fable-5-1${T}fallback: codex is not installed, so claude reviews claude"
+  assert_eq "reviewer: both kinds, a codex lane gets claude on claude-opus-5-6" "$(EXECUTOR_KIND=codex rev codex)" "claude${T}claude-opus-5-6${T}"
+  assert_eq "reviewer: claude only, a claude lane gets claude on claude-fable-5-2 with a note" \
+    "$(CODEX_STUB=absent rev claude)" "claude${T}claude-fable-5-2${T}fallback: codex is not installed, so claude reviews claude"
   assert_eq "reviewer: codex only, a codex lane gets codex on the executor's model with a note" \
     "$(CLAUDE_STUB=absent EXECUTOR_KIND=codex EXECUTOR_MODEL=gpt-6-astra-mini rev codex)" "codex${T}gpt-6-astra-mini${T}fallback: claude is not installed, so a fresh codex agent reviews codex"
   assert_eq "reviewer: a codex lane's own model beats EXECUTOR_MODEL in the fallback" \
     "$(CLAUDE_STUB=absent EXECUTOR_KIND=codex EXECUTOR_MODEL=x rev "codex lane-m")" "codex${T}lane-m${T}fallback: claude is not installed, so a fresh codex agent reviews codex"
-  assert_eq "reviewer: a claude lane's model does not change its Reviewer" "$(CODEX_STUB=absent rev "claude lane-m")" "claude${T}claude-fable-5-1${T}fallback: codex is not installed, so claude reviews claude"
-  assert_eq "reviewer: REVIEWER_KIND=claude forces its own kind on a claude lane" "$(REVIEWER_KIND=claude rev claude)" "claude${T}claude-fable-5-1${T}"
+  assert_eq "reviewer: a claude lane's model does not change its Reviewer" "$(CODEX_STUB=absent rev "claude lane-m")" "claude${T}claude-fable-5-2${T}fallback: codex is not installed, so claude reviews claude"
+  assert_eq "reviewer: REVIEWER_KIND=claude forces its own kind on a claude lane" "$(REVIEWER_KIND=claude rev claude)" "claude${T}claude-fable-5-2${T}"
   assert_eq "reviewer: REVIEWER_KIND=codex on a codex lane"   "$(EXECUTOR_KIND=codex EXECUTOR_MODEL=gpt-6-astra-mini REVIEWER_KIND=codex rev codex)" "codex${T}gpt-6-astra-mini${T}"
   assert_eq "reviewer: REVIEWER_MODEL overrides the model"   "$(REVIEWER_MODEL=gpt-6-astra-pro rev claude)" "codex${T}gpt-6-astra-pro${T}"
   assert_eq "reviewer: REVIEWER_MODEL overrides a fallback's model" "$(CODEX_STUB=absent REVIEWER_MODEL=sonnet rev claude)" "claude${T}sonnet${T}fallback: codex is not installed, so claude reviews claude"
@@ -577,7 +577,7 @@ if section detect; then
   r=$(fixture_repo contract-switches)
   assert_eq "switches: the file's values are used" \
     "$(detect_in "$r" 'switches_line')" \
-    "TASK_REVIEW=off LANE_REVIEW=off PREFLIGHT=off STATIC_BASELINE=off PR=ready METHOD=plain REVIEWER_KIND=claude REVIEWER_MODEL=claude-fable-5-1 REVIEWER_BY_CREDITS=off REVIEWER_CREDITS_MIN=20 REVIEW_AREAS=security,spec SUITE_SKIP=build PR_TEMPLATE=.github/pull_request_template.md TRIAGE=auto GUIDED_REVIEW=on NOTIFY="
+    "TASK_REVIEW=off LANE_REVIEW=off PREFLIGHT=off STATIC_BASELINE=off PR=ready METHOD=plain REVIEWER_KIND=claude REVIEWER_MODEL=claude-fable-5-2 REVIEWER_BY_CREDITS=off REVIEWER_CREDITS_MIN=20 REVIEW_AREAS=security,spec SUITE_SKIP=build PR_TEMPLATE=.github/pull_request_template.md TRIAGE=auto GUIDED_REVIEW=on NOTIFY="
   assert_eq "switches: the environment wins over the file" \
     "$(PR=off METHOD=tdd SUITE_SKIP=lint,test REVIEWER_KIND=codex TRIAGE=ask detect_in "$r" 'echo "$PR $METHOD $SUITE_SKIP $REVIEWER_KIND $TASK_REVIEW $TRIAGE"')" \
     "off tdd lint,test codex off ask"
@@ -654,7 +654,7 @@ if section bootstrap; then
   assert_match "orca: ... the shell below the console, running nothing" "$log" '^orca terminal split --terminal term-1 --direction horizontal --command cd '"$r"' --json$'
   assert_nomatch "orca: no dev tab by default" "$log" '--title dev '
   assert_match "orca: lane A in a terminal of the orchestrator's workspace" "$log" "^orca terminal create --worktree id:$WS --title lane-a --command cd $r --json$"
-  assert_match "orca: ... its agent started there" "$log" '^orca terminal send --terminal term-3 --text claude --model claude-opus-5-5\\\[1m\\\] --enter --json$'
+  assert_match "orca: ... its agent started there" "$log" '^orca terminal send --terminal term-3 --text claude --model claude-opus-5-6\\\[1m\\\] --enter --json$'
   assert_match "pane map (orca): the orchestrator's workspace" "$map" "^orchestrator: +$WS$"
   assert_match "pane map (orca): the console's terminal" "$map" '^console: +term-1 '
   assert_match "pane map (orca): the shell's terminal, in the checkout" "$map" "^shell: +term-2 +\\(a shell in $r, for the human\\)$"
@@ -702,7 +702,7 @@ if section bootstrap; then
     log=$(cat "$HERDR_STUB_LOG")
     assert_eq "empty: the run is on the board, titled"    "$(board "$RUN" 'd["run"]["plan"]')" "Empty run"
     assert_eq "empty: no tasks yet"                       "$(board "$RUN" 'len(d["tasks"])')" 0
-    assert_eq "empty: the roles' models are recorded"     "$(board "$RUN" '" ".join(k+"="+v for k,v in sorted(d["run"]["models"].items()))')" "implementer=claude-opus-5-5[1m] quality-reviewer=opus spec-reviewer=sonnet"
+    assert_eq "empty: the roles' models are recorded"     "$(board "$RUN" '" ".join(k+"="+v for k,v in sorted(d["run"]["models"].items()))')" "implementer=claude-opus-5-6[1m] quality-reviewer=opus spec-reviewer=sonnet"
     assert_eq "empty: no lane assignment"                 "$(board "$RUN" 'len(d["lanes"])')" 0
     assert_match "layout: console right of the orchestrator, half the tab" "$log" '^herdr pane split --current --direction right --ratio 0.5 '
     assert_match "layout: the shell under the console, in the checkout" "$log" "^herdr pane split --pane pane-1 --direction down --ratio 0.6 --cwd $r --no-focus$"
@@ -712,7 +712,7 @@ if section bootstrap; then
     assert_match "lanes tab: Reviewer column right of lane A, lanes keep two thirds" "$log" '^herdr pane split --pane pane-3 --direction right --ratio 0.67 '
     assert_match "lanes tab: R2 under R1"                 "$log" '^herdr pane split --pane pane-4 --direction down --ratio 0.5 '
     assert_eq "layout: no checks pane, so four splits"    "$(grep -c '^herdr pane split ' <<< "$log")" 4
-    assert_match "lane A: agent named and started in the lanes tab's root" "$log" '^herdr agent start bun-vitest-lane-a --kind claude --pane pane-3 -- --model claude-opus-5-5\[1m\]$'
+    assert_match "lane A: agent named and started in the lanes tab's root" "$log" '^herdr agent start bun-vitest-lane-a --kind claude --pane pane-3 -- --model claude-opus-5-6\[1m\]$'
     map=$(cat "$RUN/panes.txt")
     assert_match "pane map: lanes tab line, with the Reviewer column" "$map" '^lanes tab: +tab-3 +\(R1 pane-4, R2 pane-5\)$'
     assert_match "pane map: lane A line, in tab lanes"    "$map" '^lane A: +pane-3 +\(agent "bun-vitest-lane-a", kind claude, branch main, checkout '"$r"', model [^,]+, tab lanes\)$'
@@ -819,9 +819,9 @@ if section bootstrap; then
     assert_nomatch "pane checks: the info line is on stderr" "$(cd "$(fixture_repo contract-lines)" && "$KIT/bootstrap.sh" "$TMP/run-lines2" "Lines" main 2>/dev/null)" '^info:'
     r=$(fixture_repo bun-vitest); RUN="$TMP/run-fallback"; reset_stub
     out=$(CODEX_STUB=absent boot "$r" "$RUN" "Fallback" main)
-    assert_match "reviewer: a fallback is in the pane map" "$(cat "$RUN/panes.txt")" '^reviewer: +kind claude, model claude-fable-5-1 \(fallback: codex is not installed'
-    assert_match "reviewer: a fallback is printed"         "$out" '^reviewer: +kind claude, model claude-fable-5-1 \(fallback: '
-    assert_match "reviewer: a fallback goes to the record" "$(notes "$RUN")" '^reviewer: kind claude, model claude-fable-5-1 \(fallback: '
+    assert_match "reviewer: a fallback is in the pane map" "$(cat "$RUN/panes.txt")" '^reviewer: +kind claude, model claude-fable-5-2 \(fallback: codex is not installed'
+    assert_match "reviewer: a fallback is printed"         "$out" '^reviewer: +kind claude, model claude-fable-5-2 \(fallback: '
+    assert_match "reviewer: a fallback goes to the record" "$(notes "$RUN")" '^reviewer: kind claude, model claude-fable-5-2 \(fallback: '
     r=$(fixture_repo bun-vitest)
     out=$(CODEX_STUB=absent REVIEWER_KIND=codex boot "$r" "$TMP/run-forced" "Forced" main)
     assert_match "reviewer: bootstrap refuses a forced kind that is not installed" "$out" 'REVIEWER_KIND=codex, but codex is not installed'
@@ -1660,7 +1660,7 @@ if section add-reviewer; then
     reset_stub; out=$(review R2 codex "Lane review B" "$RUN/findings/lane-b.json"); log=$(cat "$HERDR_STUB_LOG")
     assert_nomatch "second call: no new tab"            "$log" '^herdr tab create'
     assert_nomatch "second call: no new pane"           "$log" '^herdr pane split'
-    assert_match "R2: a codex lane gets a claude Reviewer in the R2 pane" "$log" '^herdr agent start bun-vitest-r2-1 --kind claude --pane pane-5 -- --model claude-opus-5-5$'
+    assert_match "R2: a codex lane gets a claude Reviewer in the R2 pane" "$log" '^herdr agent start bun-vitest-r2-1 --kind claude --pane pane-5 -- --model claude-opus-5-6$'
     assert_nomatch "claude Reviewer: no codex environment" "$log" 'shell_environment_policy'
     assert_nomatch "claude Reviewer: no look dir grant" "$log" 'tower/look'
     assert_match "brief: the Reviewer's look command names the run dir" "$(grep 'look.sh origin/main' "$KIT/brief-template.md")" 'TOWER_RUN=\{\{RUN_DIR\}\} '
@@ -1765,7 +1765,7 @@ if section add-reviewer; then
     cr=$(fixture_repo contract-switches); mkdir -p "$cr/sub"; RUNS="$TMP/run-review-sub"
     (cd "$cr" && "$KIT/bootstrap.sh" "$RUNS" "Sub" main >/dev/null 2>&1); reset_stub
     out=$(cd "$cr/sub" && "$KIT/add-reviewer.sh" "$RUNS" R1 claude "From a subdir" "$RUNS/findings/sub.json" 2>&1)
-    assert_match "from a subdirectory: the repo contract's REVIEWER_KIND and model are used" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start contract-switches-r1-1 --kind claude --pane [^ ]+ -- --model claude-fable-5-1$'
+    assert_match "from a subdirectory: the repo contract's REVIEWER_KIND and model are used" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start contract-switches-r1-1 --kind claude --pane [^ ]+ -- --model claude-fable-5-2$'
     assert_match "from a subdirectory: the tab opens in the repo root" "$(cat "$HERDR_STUB_LOG")" "^herdr tab create --workspace ws-0 --cwd $cr --label"
     RUNK="$TMP/run-review-switches"; reset_stub
     r=$(fixture_repo bun-vitest); (cd "$r" && REVIEWER_KIND=claude REVIEWER_MODEL=claude-sonnet-5 "$KIT/bootstrap.sh" "$RUNK" "Switches" main >/dev/null 2>&1); reset_stub
@@ -2331,7 +2331,7 @@ if section cursor-lane; then
   assert_eq "cursor run: grok-4.7-high-fast is the recorded spec and quality reviewer model" \
     "$(board "$RUN" '" ".join(k+"="+v for k,v in sorted(d["run"]["models"].items()))')" \
     "implementer=grok-4.7-high-fast quality-reviewer=grok-4.7-high-fast spec-reviewer=grok-4.7-high-fast"
-  assert_match "cursor run: its Reviewer has a model" "$(cat "$RUN/panes.txt")" '^reviewer: +kind claude, model claude-opus-5-5$'
+  assert_match "cursor run: its Reviewer has a model" "$(cat "$RUN/panes.txt")" '^reviewer: +kind claude, model claude-opus-5-6$'
   # start NAME [ENV...]: start_agent_with_trust_retry for a cursor NAME in pane-9.
   start() { local n=$1; shift; reset_stub; (cd "$r" && env HOME="$TMP/cl-home" EXECUTOR_KIND=cursor "$@" bash -c ". \"\$KIT/common.sh\"; need_runner; . \"\$KIT/executor.sh\"; start_agent_with_trust_retry $n pane-9; echo \"exit=\$?\"" 2>&1); }
   out=$(start acme-lane-a HERDR_STUB_TRUST_STARTS=1)
@@ -2389,12 +2389,12 @@ if section cursor-reviewer; then
   mkdir -p "$TMP/cr-home/.codex/skills/tdd" "$TMP/cr-home/.agents/skills/tdd"
   rev() { HOME="$TMP/cr-home" in_kit ". \"\$KIT/executor.sh\"; reviewer_for $1"; }
   T=$(printf '\t')
-  assert_eq "cursor lane: claude reviews it on claude-opus-5-5" "$(rev cursor)" "claude${T}claude-opus-5-5${T}"
+  assert_eq "cursor lane: claude reviews it on claude-opus-5-6" "$(rev cursor)" "claude${T}claude-opus-5-6${T}"
   assert_eq "cursor lane, claude absent: codex on gpt-6-astra" "$(CLAUDE_STUB=absent rev cursor)" "codex${T}gpt-6-astra${T}"
   assert_eq "cursor lane, claude and codex absent: a fresh cursor agent, with a note" "$(CLAUDE_STUB=absent CODEX_STUB=absent rev cursor)" \
     "cursor${T}grok-4.7-high-fast${T}fallback: claude and codex are not installed, so a fresh cursor agent reviews cursor"
   assert_eq "claude lane, codex absent: never cursor, claude as before" "$(CODEX_STUB=absent rev claude)" \
-    "claude${T}claude-fable-5-1${T}fallback: codex is not installed, so claude reviews claude"
+    "claude${T}claude-fable-5-2${T}fallback: codex is not installed, so claude reviews claude"
   assert_eq "codex lane, claude absent: never cursor, codex as before" "$(CLAUDE_STUB=absent EXECUTOR_KIND=codex rev codex)" \
     "codex${T}gpt-6-astra${T}fallback: claude is not installed, so a fresh codex agent reviews codex"
   for lane in claude codex cursor; do
@@ -2424,7 +2424,7 @@ if section cursor-reviewer; then
     out=$(review "$r" EXECUTOR_KIND=cursor "$KIT/bootstrap.sh" "$RUN" "Cursor" main "$KIT/example-tasks.tsv")
     reset_stub; out=$(review "$r" "$KIT/add-reviewer.sh" "$RUN" R1 cursor "Lane review A" "$RUN/findings/a.json" A; echo "exit=$?")
     assert_match "add-reviewer: lane kind cursor is accepted" "$out" 'exit=0$'
-    assert_match "add-reviewer: a cursor lane gets a claude Reviewer" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-1 --kind claude --pane pane-[0-9]+ -- --model claude-opus-5-5$'
+    assert_match "add-reviewer: a cursor lane gets a claude Reviewer" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-1 --kind claude --pane pane-[0-9]+ -- --model claude-opus-5-6$'
     r=$(fixture_repo bun-vitest); RUN="$TMP/run-cr-kind"; C=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir)
     out=$(review "$r" REVIEWER_KIND=cursor "$KIT/bootstrap.sh" "$RUN" "Cursor reviews" main "$KIT/example-tasks.tsv")
     assert_match "REVIEWER_KIND=cursor: the tower note names the cursor Reviewer" "$(notes "$RUN")" '^reviewer: kind cursor, model grok-4\.7-high-fast$'
@@ -2512,7 +2512,7 @@ SH
   assert_eq "guard off: the Reviewer as without credits" "$(rev claude)" "codex${T}gpt-6-astra${T}"
   assert_eq "guard off: no probe runs" "$(cat "$CG/probes.log")" ""
   assert_eq "guard on: a claude lane with codex at 12% is reviewed by claude, noted" "$(REVIEWER_BY_CREDITS=on rev claude)" \
-    "claude${T}claude-fable-5-1${T}reviewer: skipped codex, 12% credits left; fallback: codex is low on credits, so claude reviews claude"
+    "claude${T}claude-fable-5-2${T}reviewer: skipped codex, 12% credits left; fallback: codex is low on credits, so claude reviews claude"
   reset_stub; out=$(rev cursor)
   assert_nomatch "guard off: ... not even codex's app-server" "$(cat "$HERDR_STUB_LOG")" '^codex app-server'
   left claude 5; left codex 50
@@ -2525,7 +2525,7 @@ SH
     "cursor${T}grok-4.7-high-fast${T}reviewer: skipped codex, 9% credits left; fallback: claude is not installed and codex is low on credits, so a fresh cursor agent reviews cursor"
   left claude -
   assert_eq "guard on: unreadable credits count as enough, noted" "$(REVIEWER_BY_CREDITS=on rev cursor)" \
-    "claude${T}claude-opus-5-5${T}reviewer: claude credits unreadable, counted as enough"
+    "claude${T}claude-opus-5-6${T}reviewer: claude credits unreadable, counted as enough"
   assert_match "guard on: ... after a probe ran" "$(cat "$CG/probes.log")" '^security '
   left claude 5; left codex -
   assert_eq "guard on: a skip, then an unreadable candidate, both noted in order" "$(REVIEWER_BY_CREDITS=on rev cursor)" \
@@ -2555,7 +2555,7 @@ SH
   # A preflight slot: claude on Fable while its credits last, whatever the
   # guard switch says; below them another kind, and with none, claude on Opus.
   pre() { : > "$CG/probes.log"; CREDITS_FAKES="$CG/bin" HOME="$TMP/cg-home" in_kit ". \"\$KIT/executor.sh\"; preflight_reviewer $1"; }
-  assert_eq "preflight: claude with credits reviews on Fable, for any lane kind" "$(pre codex)" "claude${T}claude-fable-5-1${T}"
+  assert_eq "preflight: claude with credits reviews on Fable, for any lane kind" "$(pre codex)" "claude${T}claude-fable-5-2${T}"
   assert_match "preflight: ... after a probe, the guard switch off" "$(cat "$CG/probes.log")" '^security '
   left claude 5; left codex 50
   assert_eq "preflight: claude low, codex reviews on its Reviewer model" "$(pre claude)" "codex${T}gpt-6-astra${T}reviewer: skipped claude, 5% credits left"
@@ -2564,8 +2564,8 @@ SH
     "cursor${T}grok-4.7-high-fast${T}reviewer: skipped claude, 5% credits left; reviewer: skipped codex, 9% credits left"
   left cursor 3
   assert_eq "preflight: every kind low, claude reviews on Opus" "$(pre claude)" \
-    "claude${T}claude-opus-5-5${T}reviewer: skipped claude, 5% credits left; reviewer: skipped codex, 9% credits left; reviewer: skipped cursor, 3% credits left; fallback: no other kind has credits, so claude reviews on claude-opus-5-5"
-  assert_eq "preflight: REVIEWER_KIND=claude is Fable" "$(REVIEWER_KIND=claude pre codex)" "claude${T}claude-fable-5-1${T}"
+    "claude${T}claude-opus-5-6${T}reviewer: skipped claude, 5% credits left; reviewer: skipped codex, 9% credits left; reviewer: skipped cursor, 3% credits left; fallback: no other kind has credits, so claude reviews on claude-opus-5-6"
+  assert_eq "preflight: REVIEWER_KIND=claude is Fable" "$(REVIEWER_KIND=claude pre codex)" "claude${T}claude-fable-5-2${T}"
   assert_eq "preflight: ... and no probe runs" "$(cat "$CG/probes.log")" ""
   assert_eq "preflight: REVIEWER_MODEL replaces the model" "$(REVIEWER_MODEL=m pre claude | cut -f1,2)" "claude${T}m"
   assert_eq "preflight: claude not installed, the lane order picks" "$(CLAUDE_STUB=absent pre claude | cut -f1,2)" "codex${T}gpt-6-astra"
@@ -4057,7 +4057,7 @@ if section run; then
   assert_match "run: the pane map has lane B on codex" "$map" '^lane B: +pane-[0-9]+ +\(agent "suite-lane-b", kind codex, '
   assert_match "run: the Reviewers are in the lanes tab's column"  "$map" '^lanes tab: +tab-[0-9]+ +\(R1 pane-[0-9]+, R2 pane-[0-9]+\)$'
   assert_match "run: lane A is reviewed by codex in R1" "$map" '^reviewer R1: .*kind codex, model gpt-6-astra, review "Lane review A, round 1"'
-  assert_match "run: lane B is reviewed by claude in R2" "$map" '^reviewer R2: .*kind claude, model claude-opus-5-5, review "Lane review B, round 1"'
+  assert_match "run: lane B is reviewed by claude in R2" "$map" '^reviewer R2: .*kind claude, model claude-opus-5-6, review "Lane review B, round 1"'
   r1=$(sed -nE 's/^lanes tab: .*\(R1 ([^,]+),.*/\1/p' "$RUN/panes.txt")
 
   echo gone > "$S/suite-r1-1"
@@ -4144,7 +4144,7 @@ EOF
   r=$(fixture_repo bun-vitest); RUN="$TMP/run-roles-off"; reset_stub
   out=$(boot "$r" "$RUN" "Roles off" main "$PLAN")
   assert_match "no launcher: bootstrap runs" "$out" 'exit=0$'
-  assert_match "no launcher: lane A starts as before" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-lane-a --kind claude --pane pane-3 -- --model claude-opus-5-5\[1m\]$'
+  assert_match "no launcher: lane A starts as before" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-lane-a --kind claude --pane pane-3 -- --model claude-opus-5-6\[1m\]$'
   assert_eq "no launcher: one roles note" "$(notes "$RUN" | grep -c '^roles: ')" 1
   assert_match "no launcher: the note says roles are off, and why" "$(notes "$RUN")" '^roles: off \(no Claude launcher: CLAUDE_ROUTER_ROLE is not set and claude takes no --role\)$'
   assert_match "no launcher: the pane map says so" "$(cat "$RUN/panes.txt")" '^roles: +off \(no Claude launcher'
@@ -4176,7 +4176,7 @@ EOF
   r=$(fixture_repo bun-vitest); RUN="$TMP/run-roles"; reset_stub
   out=$(LANES="A=1,4 B=2 C=3" boot "$r" "$RUN" "Roles" main "$PLAN")
   assert_match "orchestrator: bootstrap runs" "$out" 'exit=0$'
-  assert_match "lane A: tasks naming no Role run as code, topic from the first task" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-lane-a --kind claude --pane pane-3 -- --model claude-opus-5-5\[1m\] --role code --topic a-the-widget-model$'
+  assert_match "lane A: tasks naming no Role run as code, topic from the first task" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-lane-a --kind claude --pane pane-3 -- --model claude-opus-5-6\[1m\] --role code --topic a-the-widget-model$'
   map=$(cat "$RUN/panes.txt")
   assert_match "pane map: lane A's role and topic" "$map" '^lane A: +pane-3 +\(agent "bun-vitest-lane-a", kind claude, role code, topic a-the-widget-model, branch main, checkout '"$r"', model '
   assert_match "pane map: roles on" "$map" '^roles: +on$'

@@ -39,16 +39,16 @@ CHECK_CMD="bun run check"
 # Model defaults, per kind. The kit's own are in
 # skills/orchestrate/model-defaults (the values shown); set a key here, or in
 # the user contract, to change it.
-# EXECUTOR_MODEL_CLAUDE='claude-opus-5-5[1m]'
+# EXECUTOR_MODEL_CLAUDE='claude-opus-5-6[1m]'
 # EXECUTOR_MODEL_CODEX=gpt-6-astra
 # EXECUTOR_MODEL_CURSOR=grok-4.7-high-fast
 # The Reviewer's model, per the Reviewer's kind. _CLAUDE_SELF is claude
 # reviewing a claude lane; a codex Reviewer of a codex lane runs on the
 # lane's model.
-# REVIEWER_MODEL_CLAUDE=claude-opus-5-5
+# REVIEWER_MODEL_CLAUDE=claude-opus-5-6
 # REVIEWER_MODEL_CODEX=gpt-6-astra
 # REVIEWER_MODEL_CURSOR=grok-4.7-high-fast
-# REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-1
+# REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-2
 
 # The spec and quality reviewer models: tower records them for the run, and
 # each lane's per-task reviews use them. Defaults per the run's executor

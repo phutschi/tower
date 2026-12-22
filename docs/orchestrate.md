@@ -334,9 +334,9 @@ by preflight on the strongest model. In this order:
    a cursor lane. cursor never reviews a claude or codex lane unless
    `REVIEWER_KIND=cursor` says so. Each kind reviews on its
    `REVIEWER_MODEL_<KIND>` (by default codex on gpt-6-astra, claude on
-   claude-opus-5-5, cursor on grok-4.7-high-fast). With no candidate
+   claude-opus-5-6, cursor on grok-4.7-high-fast). With no candidate
    installed, the lane's own kind reviews in a fresh agent (claude on
-   claude-fable-5-1, codex on the reviewed lane's model, cursor on
+   claude-fable-5-2, codex on the reviewed lane's model, cursor on
    grok-4.7-high-fast), with a fallback note; bootstrap prints the choice on
    its `reviewer:` line. The credit guard (below) can skip a candidate that is
    nearly out of quota. Reviewers only report. The orchestrator triages their
@@ -361,10 +361,10 @@ by preflight on the strongest model. In this order:
    the repo's full suite, then agent review by area. R1 runs the checks and
    reviews the spec and problems between lanes; R2 reviews security,
    performance, error handling and structure. Both run on claude's
-   `PREFLIGHT_MODEL_CLAUDE` (claude-fable-5-1). claude's credits are always
+   `PREFLIGHT_MODEL_CLAUDE` (claude-fable-5-2). claude's credits are always
    probed here: below `REVIEWER_CREDITS_MIN` % another installed kind with
    credits reviews on its Reviewer model (codex, then cursor), and with
-   none, claude on `REVIEWER_MODEL_CLAUDE` (claude-opus-5-5). `/tower:preflight` is also a skill of
+   none, claude on `REVIEWER_MODEL_CLAUDE` (claude-opus-5-6). `/tower:preflight` is also a skill of
    its own: run it on any branch, in any session.
 5. **One table, one reply.** The orchestrator shows you every finding in
    one table with a suggested outcome: fix, accept, follow-up or reject.
@@ -512,7 +512,7 @@ A value outside the list is refused at bootstrap.
 
 ## Executor kinds
 
-Lanes run Claude Code by default (`claude-opus-5-5[1m]`). A repo can switch
+Lanes run Claude Code by default (`claude-opus-5-6[1m]`). A repo can switch
 its runs to codex (`EXECUTOR_KIND=codex`, model `gpt-6-astra`) or to Cursor's
 CLI (`EXECUTOR_KIND=cursor`, `cursor-agent`, model `grok-4.7-high-fast`) in
 `.orchestrate` or the user contract; `EXECUTOR_MODEL` or the kind's
