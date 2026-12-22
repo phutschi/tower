@@ -5,7 +5,7 @@
 # this file, not to the kit's logic.
 
 # The lanes' model, per the lane's kind.
-EXECUTOR_MODEL_CLAUDE='claude-opus-5-5[1m]'
+EXECUTOR_MODEL_CLAUDE='claude-opus-5-6[1m]'
 EXECUTOR_MODEL_CODEX=gpt-6-astra
 EXECUTOR_MODEL_CURSOR=grok-4.7-high-fast
 
@@ -13,7 +13,7 @@ EXECUTOR_MODEL_CURSOR=grok-4.7-high-fast
 # reviews a claude lane. In a run with session roles, a claude Reviewer on a
 # _SELF or PREFLIGHT model the review role does not allow runs on
 # REVIEWER_MODEL_CLAUDE instead (add-reviewer.sh): keep that one allowed.
-REVIEWER_MODEL_CLAUDE=claude-opus-5-5
+REVIEWER_MODEL_CLAUDE=claude-opus-5-6
 REVIEWER_MODEL_CODEX=gpt-6-astra
 REVIEWER_MODEL_CURSOR=grok-4.7-high-fast
 REVIEWER_MODEL_CLAUDE_SELF=claude-fable-5-2

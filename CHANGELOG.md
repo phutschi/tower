@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The kit's default Claude models: lanes and Reviewers run on claude-opus-5-6
+  (was claude-opus-5-5); preflight and claude reviewing a claude lane run on
+  claude-fable-5-2 (was claude-fable-5-1).
+
 ### Fixed
 
 - `/tower:orchestrate` on Orca: a codex Reviewer whose checkout is a worktree
@@ -25,12 +31,6 @@ All notable changes to this project are documented here. The format follows
   that took input and ran nothing. Run from an Orca terminal, the view then
   goes back to it. A start that fails in a terminal Orca has no rendered
   screen of says it may be a background one.
-
-### Changed
-
-- The default preflight model (`PREFLIGHT_MODEL_CLAUDE`) and the model of a
-  claude Reviewer of a claude lane (`REVIEWER_MODEL_CLAUDE_SELF`) are
-  `claude-fable-5-2`, the current Fable.
 
 ## [0.6.0] — 2026-11-23
 
