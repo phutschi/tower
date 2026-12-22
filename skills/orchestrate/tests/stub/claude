@@ -9,7 +9,11 @@
 # install, uninstall, update or list, or marketplace add, remove, update or
 # list. CLAUDE_STUB_GARBAGE=1 makes the lists print something that is not JSON, and
 # CLAUDE_STUB_GARBAGE=list a JSON list of numbers. --help lists --role (as a
-# Claude launcher's does) only with CLAUDE_STUB_ROLE=1.
+# Claude launcher's does) only with CLAUDE_STUB_ROLE=1. --role <role> --model
+# <model> --dry-run starts no session, as a Claude launcher's: it prints a
+# launch plan, or, with a model not in CLAUDE_STUB_ROLE_MODELS (a
+# comma-separated allowlist; unset allows any), refuses it as a launcher does,
+# naming the allowed ones, and exits 1.
 [ "${CLAUDE_STUB:-}" = absent ] && { echo "claude: not installed (stub)" >&2; exit 127; }
 printf 'claude %s\n' "$*" >> "${HERDR_STUB_LOG:-/dev/null}"
 state="${CLAUDE_STUB_STATE:-${HERDR_STUB_COUNTER:-${TMPDIR:-/tmp}/herdr-stub-counter}.claude}"
@@ -36,6 +40,15 @@ row() {
   done < "$state"
 }
 scope() { local s=user; while [ $# -gt 0 ]; do [ "$1" = --scope ] && s=$2; shift; done; echo "$s"; }
+case " $* " in
+  *" --dry-run "*)
+    role=""; model=""; prev=""
+    for a in "$@"; do case "$prev" in --role) role=$a ;; --model) model=$a ;; esac; prev=$a; done
+    if [ -n "${CLAUDE_STUB_ROLE_MODELS:-}" ] && ! printf ',%s,' "$CLAUDE_STUB_ROLE_MODELS" | grep -qF ",$model,"; then
+      echo "launcher: Role '$role' does not allow model '$model'; allowed: $(printf '%s' "$CLAUDE_STUB_ROLE_MODELS" | sed 's/,/, /g')" >&2; exit 1
+    fi
+    printf '{"role":"%s","model":"%s"}\n' "$role" "$model"; exit 0 ;;
+esac
 cmd="${1:-} ${2:-}"; [ "$cmd" = "plugin marketplace" ] && cmd="$cmd ${3:-}"
 case "$cmd" in
   "plugin marketplace "*) verb="marketplace $3"; arg=${4:-} ;;

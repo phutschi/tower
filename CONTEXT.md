@@ -128,8 +128,9 @@ The role a Claude launcher starts a claude session in (`claude --role <role>`):
 its models, MCP servers and permissions. The orchestrate kit passes one to
 every claude session it starts when the launcher is installed — a lane's from
 its plan tasks' `Role:` lines (else `code`), `review` for a Reviewer — and
-runs only in an `orchestrator` session. Not a **Role**, which maps a part of
-the workflow to a model.
+runs only in an `orchestrator` session. A role may allow only some models;
+the launcher's `--dry-run` says whether it allows one, starting nothing. Not
+a **Role**, which maps a part of the workflow to a model.
 _Avoid_: role (alone), persona
 
 **Model**:
@@ -352,7 +353,8 @@ On Orca, the orchestrator's workspace holds lane A, a `tower` tab (console on
 top, shell below), the dev pane in its own tab, and each Reviewer in a tab of
 its own; lanes B to D are child worktrees of that workspace, each lane's
 terminal a tab of the orchestrator's workspace as lane A's is, started in
-the lane's worktree.
+the lane's worktree. Each terminal is created focused (a background one may
+run no input), the view then switched back to the orchestrator's terminal.
 
 **Lane grid**:
 The 2x2 area for lane panes in the lanes tab, on herdr only. It grows in the

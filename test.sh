@@ -77,6 +77,9 @@ unset ORCA_STUB ORCA_STUB_STATUS ORCA_STUB_WORKTREE_FAIL
 # otherwise leak this pane's real ids into every assertion instead of the
 # pane-0/tab-0 the plan's assertions expect.
 unset HERDR_PANE_ID HERDR_TAB_ID
+# The same for Orca: ORCA_TERMINAL_HANDLE is the caller's own terminal, which
+# the kit switches the view back to after each terminal it opens.
+unset ORCA_TERMINAL_HANDLE
 # tower is the real CLI from this checkout (tests/stub/tower): its state and
 # config stay in $TMP, never the user's.
 export XDG_STATE_HOME="$LOOK_STATE/xdg-state" XDG_CONFIG_HOME="$TMP/xdg-config"
@@ -287,6 +290,22 @@ if section executor; then
   assert_match "orca: never listed, its TUI busy: the start fails, saying so" "$out" 'acme-lane-a does not accept input in pane term-1 after 2 checks \(unknown\)'
   assert_match "orca: ... and how to see when it does, with orca" "$out" 'brief it once  "\$ORCA_CLI_COMMAND" agent list --json  shows it waiting or done'
   assert_nomatch "orca: ... naming no herdr command" "$out" 'herdr'
+  # A launch that exits with an error (a launcher refusing the model, say)
+  # leaves its words above a shell: the failed start shows them.
+  rm -f "$S"/term-*; echo unlisted-shell > "$S/term-1"
+  printf "launcher: Role 'review' does not allow model 'm'; allowed: a, b\nacme \$ \n" > "$S/term-1.tail"
+  out=$(ostart claude READY_WAIT_SECONDS=2)
+  assert_match "orca: a launch that exited with an error: the start fails" "$out" 'exit=1$'
+  assert_match "orca: ... saying the terminal shows a shell" "$out" "acme-lane-a's terminal term-1 shows a shell, not the agent"
+  assert_match "orca: ... and what the launch said" "$out" "^    launcher: Role 'review' does not allow model 'm'; allowed: a, b$"
+  # A terminal Orca has no rendered screen of (a background handle no tab
+  # shows: it may run no input) is said to be one.
+  rm -f "$S"/term-*; echo unlisted-idle > "$S/term-1"
+  out=$(ostart claude READY_WAIT_SECONDS=2 ORCA_STUB_SCREEN=unavailable)
+  assert_match "orca: no rendered screen: the start fails" "$out" 'exit=1$'
+  assert_match "orca: ... saying it may be a background terminal that runs no input" "$out" 'Orca has no rendered screen of terminal term-1: it may be a background terminal that runs no input'
+  rm -f "$S"/term-*; echo unlisted > "$S/term-1"
+  assert_nomatch "orca: a rendered screen, not ready yet: no background note" "$(ostart claude READY_WAIT_SECONDS=2)" 'no rendered screen'
   # A wait Orca cannot answer (an RPC error, not an unsatisfied wait) says
   # nothing about the agent: unreadable.
   echo unlisted-waitfail > "$S/term-1"
@@ -462,6 +481,14 @@ agent"
     assert_match "AGENT_LOOK in the main checkout: added as a dir" "$log" "--add-dir /state/look( |\$)"
     log=$(start_in "$wt" AGENT_LOOK=/state/look)
     assert_match "AGENT_LOOK in a worktree: one of the writable roots" "$log" 'writable_roots=\[.*"/state/look".*\]'
+    # A Reviewer whose checkout is itself a worktree (lane A on Orca): look's
+    # git worktree add and remove write the common dir's worktrees/ (and
+    # modules/ for submodules), never its hooks or config.
+    assert_match "AGENT_LOOK in a worktree: the common dir's worktrees/ and modules/ are writable" "$log" \
+      "writable_roots=\\[\"/run/x\",\"$C/objects\",\"$C/refs\",\"$C/logs\",\"$C/packed-refs\",\"$C/packed-refs\\.lock\",\"$C/packed-refs\\.new\",\"$C/worktrees/some-branch\",\"$C/worktrees\",\"$C/modules\",\"/state/look\"\\]( |\$)"
+    assert_nomatch "AGENT_LOOK in a worktree: not the common dir's hooks or config" "$log" "\"$C(/hooks|/config)?\""
+    log=$(start_in "$wt")
+    assert_nomatch "codex worktree lane: not the common dir's worktrees/ or modules/" "$log" "\"$C/(worktrees|modules)\""
     log=$(start_in "$r" AGENT_LOOK=/state/look)
     assert_match "AGENT_LOOK: the run dir reaches look as TOWER_RUN" "$log" '-c shell_environment_policy\.set\.TOWER_RUN="/run/x"( |$)'
     log=$(start_in "$r")
@@ -650,10 +677,10 @@ if section bootstrap; then
   WS="repo-0::$r"
   assert_match "orca: bootstrap finishes" "$out" 'exit=0$'
   assert_nomatch "orca: no herdr call" "$log" '^herdr '
-  assert_match "orca: a tower tab in the orchestrator's workspace, the console running tower" "$log" "^orca terminal create --worktree id:$WS --title tower --command cd $r && tower --stale 30 --json$"
+  assert_match "orca: a tower tab in the orchestrator's workspace, the console running tower" "$log" "^orca terminal create --worktree id:$WS --title tower --command cd $r && tower --stale 30 --focus --json$"
   assert_match "orca: ... the shell below the console, running nothing" "$log" '^orca terminal split --terminal term-1 --direction horizontal --command cd '"$r"' --json$'
   assert_nomatch "orca: no dev tab by default" "$log" '--title dev '
-  assert_match "orca: lane A in a terminal of the orchestrator's workspace" "$log" "^orca terminal create --worktree id:$WS --title lane-a --command cd $r --json$"
+  assert_match "orca: lane A in a terminal of the orchestrator's workspace" "$log" "^orca terminal create --worktree id:$WS --title lane-a --command cd $r --focus --json$"
   assert_match "orca: ... its agent started there" "$log" '^orca terminal send --terminal term-3 --text claude --model claude-opus-5-6\\\[1m\\\] --enter --json$'
   assert_match "pane map (orca): the orchestrator's workspace" "$map" "^orchestrator: +$WS$"
   assert_match "pane map (orca): the console's terminal" "$map" '^console: +term-1 '
@@ -665,6 +692,19 @@ if section bootstrap; then
   assert_match "pane map (orca): read a pane, with orca" "$map" '^read a pane: +"\$ORCA_CLI_COMMAND" terminal read --terminal <id> --json$'
   assert_nomatch "pane map (orca): no message line, briefs go through the kit" "$map" '^message a pane:'
   assert_match "orca: the next step sends the brief with send-brief.sh" "$out" "send-brief\\.sh $RUN bun-vitest-lane-a $RUN/brief-A\\.md\$"
+  # Every terminal the kit opens is created with --focus: without it Orca may
+  # fall back to a background handle that runs no input. From a chat (no
+  # terminal handle of its own) the view is not switched back.
+  assert_eq "orca: every terminal created with --focus" "$(grep '^orca terminal create ' "$ORCA_STUB_LOG" | grep -vc ' --focus --json$')" 0
+  assert_nomatch "orca: from a chat, no switch back" "$log" '^orca terminal switch '
+  # From a terminal (ORCA_TERMINAL_HANDLE), the view goes back to it after each.
+  r=$(fixture_repo bun-vitest); RUN="$TMP/run-orca-term"; reset_stub
+  out=$(cd "$r" && ORCA_TERMINAL_HANDLE=term-orch "$KIT/bootstrap.sh" "$RUN" "Orca term" main 2>&1; echo "exit=$?")
+  assert_match "orca from a terminal: bootstrap finishes" "$out" 'exit=0$'
+  assert_eq "orca from a terminal: the view switched back once per terminal created" \
+    "$(grep -c '^orca terminal switch --terminal term-orch --json$' "$ORCA_STUB_LOG")" "$(grep -c '^orca terminal create ' "$ORCA_STUB_LOG")"
+  assert_eq "orca from a terminal: ... right after each create" \
+    "$(awk 'c { print; c=0 } /^orca terminal create / { c=1 }' "$ORCA_STUB_LOG" | sort -u)" "orca terminal switch --terminal term-orch --json"
   # A layout call that fails (the console's terminal closed before its split)
   # stops bootstrap, with no pane map line for what did not open.
   r=$(fixture_repo bun-vitest); RUN="$TMP/run-orca-fail"; reset_stub; echo gone > "$ORCA_STUB_STATES_DIR/term-1"
@@ -684,7 +724,7 @@ if section bootstrap; then
   out=$(boot "$r" "$RUN" "Orca dev" main; echo "exit=$?")
   log=$(cat "$ORCA_STUB_LOG"); map=$(cat "$RUN/panes.txt" 2>/dev/null)
   assert_match "orca dev: bootstrap finishes" "$out" 'exit=0$'
-  assert_match "orca dev: its own tab, in lane A's checkout, running the dev server in its dir" "$log" "^orca terminal create --worktree id:repo-0::$r --title dev --command cd $r/web && make dev --json$"
+  assert_match "orca dev: its own tab, in lane A's checkout, running the dev server in its dir" "$log" "^orca terminal create --worktree id:repo-0::$r --title dev --command cd $r/web && make dev --focus --json$"
   assert_match "pane map (orca dev): the dev line" "$map" '^dev: +term-3 +\(make dev in web\)$'
   assert_match "pane map (orca dev): the dev tab" "$map" '^dev tab: +tab-3$'
   # A lane reads the dev pane with read-pane.sh --dev, which finds it in the
@@ -965,7 +1005,7 @@ if section add-lane; then
   assert_match "orca B: a child worktree of the orchestrator's workspace" "$log" "^orca worktree create --name bun-vitest-lane-b --branch feat/b --base-branch main --parent-worktree id:$WS --setup skip --json$"
   wt=$(sed -nE 's/^lane B: .* checkout (.*), model .*/\1/p' "$RUN/panes.txt")
   assert_eq "orca B: its checkout is the worktree Orca made" "$wt" /orca-stub/worktrees/wt-4
-  assert_match "orca B: its executor in a terminal tab of the orchestrator's workspace, in the lane's checkout" "$log" "^orca terminal create --worktree id:$WS --title bun-vitest-lane-b --command cd /orca-stub/worktrees/wt-4 --json$"
+  assert_match "orca B: its executor in a terminal tab of the orchestrator's workspace, in the lane's checkout" "$log" "^orca terminal create --worktree id:$WS --title bun-vitest-lane-b --command cd /orca-stub/worktrees/wt-4 --focus --json$"
   assert_nomatch "orca B: ... not in the lane's worktree" "$log" '^orca terminal create --worktree id:repo-0::/orca-stub/worktrees/wt-4 '
   bpane=$(sed -nE 's/^lane B: +([^ ]+).*/\1/p' "$RUN/panes.txt")
   assert_match "orca B: ... the agent started in it" "$log" "^orca terminal send --terminal $bpane --text claude "
@@ -1071,7 +1111,7 @@ if section add-lane; then
   : > "$ORCA_STUB_LOG"; out=$(cd "$rs" && ORCA_STUB_WORKTREES="/orca-stub/team repo" "$KIT/add-lane.sh" "$RUNS" B feat/b main 2,3 2>&1; echo "exit=$?"); log=$(cat "$ORCA_STUB_LOG")
   assert_match "orca, a space in the paths: add-lane finishes" "$out" 'exit=0$'
   assert_match "orca, a space in the paths: the whole workspace id is the parent" "$log" "^orca worktree create .* --parent-worktree id:repo-0::$rs --setup skip --json\$"
-  assert_match "orca, a space in the paths: the terminal opens in the whole workspace, in the whole worktree" "$log" "^orca terminal create --worktree id:repo-0::$rs --title bun-vitest-lane-b --command cd /orca-stub/team\\\\ repo/wt-[0-9]+ --json\$"
+  assert_match "orca, a space in the paths: the terminal opens in the whole workspace, in the whole worktree" "$log" "^orca terminal create --worktree id:repo-0::$rs --title bun-vitest-lane-b --command cd /orca-stub/team\\\\ repo/wt-[0-9]+ --focus --json\$"
   assert_match "orca, a space in the paths: the checkout recorded whole" "$(cat "$RUNS/panes.txt")" '^lane B: +term-[0-9]+ +\(agent "bun-vitest-lane-b", .*checkout /orca-stub/team repo/wt-[0-9]+, model '
   # Orca gives a taken branch name a numeric suffix: an existing branch is
   # refused before any worktree is made, or the lane would commit elsewhere.
@@ -1479,8 +1519,8 @@ if section add-reviewer; then
   : > "$ORCA_STUB_LOG"; out=$(review R1 claude "Lane review A" "$RUN/findings/lane-a.json"; echo "exit=$?"); log=$(cat "$ORCA_STUB_LOG"); map=$(cat "$RUN/panes.txt")
   assert_match "orca R1: add-reviewer finishes" "$out" 'exit=0$'
   assert_nomatch "orca R1: no herdr call" "$log" '^herdr '
-  assert_match "orca R1: a terminal tab R1 in the orchestrator's workspace" "$log" "^orca terminal create --worktree id:$WS --title R1 --command cd $r --json$"
-  assert_match "orca R1: ... and one for R2" "$log" "^orca terminal create --worktree id:$WS --title R2 --command cd $r --json$"
+  assert_match "orca R1: a terminal tab R1 in the orchestrator's workspace" "$log" "^orca terminal create --worktree id:$WS --title R1 --command cd $r --focus --json$"
+  assert_match "orca R1: ... and one for R2" "$log" "^orca terminal create --worktree id:$WS --title R2 --command cd $r --focus --json$"
   assert_match "orca R1: the Reviewer started in R1's terminal" "$log" '^orca terminal send --terminal term-4 --text codex -m gpt-6-astra '
   assert_match "pane map (orca): the review tabs" "$map" '^review tab: +tab-4,tab-5 +\(R1 term-4, R2 term-5\)$'
   assert_match "pane map (orca): reviewer R1's terminal" "$map" '^reviewer R1: +term-4 +\(agent "bun-vitest-r1-1", kind codex, model gpt-6-astra, review "Lane review A", findings '"$RUN"'/findings/lane-a.json\)$'
@@ -1491,7 +1531,7 @@ if section add-reviewer; then
   assert_match "orca R1 again: /exit sent alone to the previous Reviewer" "$log" '^orca terminal send --terminal term-4 --text /exit --json$'
   assert_match "orca R1 again: ... then Enter alone" "$log" '^orca terminal send --terminal term-4 --enter --json$'
   assert_match "orca R1 again: ... then its terminal closed" "$log" '^orca terminal close --terminal term-4 --json$'
-  assert_match "orca R1 again: a new tab R1 for the new Reviewer" "$log" "^orca terminal create --worktree id:$WS --title R1 --command cd $r --json$"
+  assert_match "orca R1 again: a new tab R1 for the new Reviewer" "$log" "^orca terminal create --worktree id:$WS --title R1 --command cd $r --focus --json$"
   assert_match "orca R1 again: started there" "$log" '^orca terminal send --terminal term-6 --text codex '
   assert_match "pane map (orca): reviewer R1's new terminal" "$map" '^reviewer R1: +term-6 +\(agent "bun-vitest-r1-2", '
   echo working > "$S/term-6"
@@ -4159,6 +4199,7 @@ EOF
   assert_nomatch "no launcher: no research tab line" "$(cat "$RUN/panes.txt")" '^research tab:'
   reset_stub; (cd "$r" && REVIEW_STAGE=preflight "$KIT/add-reviewer.sh" "$RUN" R1 claude "Preflight R1" "$RUN/findings/p1.json" >/dev/null 2>&1)
   assert_match "no launcher: a claude Reviewer starts as before" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-1 --kind claude --pane pane-[0-9]+ -- --model [^ ]+$'
+  assert_nomatch "no launcher: no role asked about its model" "$(cat "$HERDR_STUB_LOG")" '^claude .*--dry-run'
 
   # The launcher there, and this session not an orchestrator: refused first.
   for who in CLAUDE_ROUTER_ROLE=code CLAUDE_STUB_ROLE=1; do
@@ -4222,6 +4263,30 @@ EOF
   reset_stub; review R1 claude "Lane review A" "$RUN/findings/a.json" A >/dev/null
   assert_match "a codex Reviewer: no role" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-2 --kind codex '
   assert_nomatch "a codex Reviewer: ... no role, no topic" "$(cat "$HERDR_STUB_LOG")" '--role|--topic'
+  # The review role may not allow a Reviewer's model (the launcher's
+  # allowlist): the launcher is asked first, starting no session (--dry-run).
+  # The kit's default refused, claude reviews on REVIEWER_MODEL_CLAUDE when
+  # the role allows that, saying so; any other refusal stops before anything
+  # is written, with the launcher's words (its allowed models).
+  echo gone > "$S/bun-vitest-r1-2"
+  reset_stub; out=$(CLAUDE_STUB_ROLE_MODELS=claude-opus-5-6,claude-sonnet-5-6 REVIEW_STAGE=preflight review R1 claude "Preflight R1 again" "$RUN/findings/p2.json"; echo "exit=$?")
+  assert_match "role refuses the preflight default: the launcher asked, no session" "$(cat "$HERDR_STUB_LOG")" '^claude --role review --model claude-fable-5-2 --dry-run$'
+  assert_match "role refuses the preflight default: claude reviews on REVIEWER_MODEL_CLAUDE" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start bun-vitest-r1-3 --kind claude --pane pane-[0-9]+ -- --model claude-opus-5-6 --role review --topic r1$'
+  assert_match "role refuses the preflight default: ... saying so" "$out" 'reviewer: the review role does not allow claude-fable-5-2, so claude reviews on claude-opus-5-6'
+  assert_match "role refuses the preflight default: ... in the record" "$(notes "$RUN")" '^reviewer: the review role does not allow claude-fable-5-2, so claude reviews on claude-opus-5-6$'
+  assert_match "role refuses the preflight default: ... and in the pane map" "$(cat "$RUN/panes.txt")" '^reviewer R1: .*kind claude, model claude-opus-5-6, review "Preflight R1 again"'
+  refused() {  # MODEL ENV...: a Reviewer on MODEL, which the review role refuses
+    local model=$1 title="Refused $1"; shift; echo gone > "$S/bun-vitest-r1-3"
+    reset_stub; out=$(env "$@" REVIEW_STAGE=preflight bash -c 'cd "$1" && "$KIT/add-reviewer.sh" "$2" R1 claude "$3" "$2/findings/x.json" 2>&1; echo "exit=$?"' _ "$r" "$RUN" "$title")
+    assert_match "$title: refused before the start" "$out" "add-reviewer: the Claude launcher's review role does not allow $model"
+    assert_match "$title: ... with the role's allowed models" "$out" "allowed: claude-haiku-5-5"
+    assert_match "$title: ... and fails" "$out" 'exit=1$'
+    assert_nomatch "$title: ... no agent start" "$(cat "$HERDR_STUB_LOG")" '^herdr agent start'
+    assert_eq "$title: ... no board task" "$(board "$RUN" "[t['id'] for t in d['tasks'] if t['title'] == '$title']")" "[]"
+  }
+  # The default and REVIEWER_MODEL_CLAUDE both refused; a model chosen (REVIEWER_MODEL).
+  refused claude-fable-5-2 CLAUDE_STUB_ROLE_MODELS=claude-haiku-5-5
+  refused "claude-opus-5-6" CLAUDE_STUB_ROLE_MODELS=claude-haiku-5-5 REVIEWER_MODEL=claude-opus-5-6
 
   # Lane A in a role its tasks name; a lane that mixes them refused at bootstrap.
   r=$(fixture_repo bun-vitest); RUN="$TMP/run-roles-a2"; reset_stub

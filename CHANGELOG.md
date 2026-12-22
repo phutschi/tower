@@ -12,6 +12,26 @@ All notable changes to this project are documented here. The format follows
   (was claude-opus-5-5); preflight and claude reviewing a claude lane run on
   claude-fable-5-2 (was claude-fable-5-1).
 
+### Fixed
+
+- `/tower:orchestrate` on Orca: a codex Reviewer whose checkout is a worktree
+  (lane A's, when the orchestrator's workspace is one) may write the common
+  git dir's `worktrees` and `modules`, so preflight's `look.sh` can add and
+  remove its temp worktree. Its hooks and config stay out of reach.
+- `/tower:orchestrate` with session roles: before a claude Reviewer starts,
+  the launcher is asked, starting no session, whether the `review` role
+  allows its model. When the role refuses the kit's default, claude reviews on
+  `REVIEWER_MODEL_CLAUDE`, with a tower note; any other refusal stops
+  add-reviewer before anything is written, naming the models the role allows.
+  A start that fails now shows what its terminal says last (a launch that
+  exited with an error), not only "does not accept input".
+
+- `/tower:orchestrate` on Orca opens every terminal with `--focus`, so Orca's
+  window adopts it: without it, Orca could fall back to a background terminal
+  that took input and ran nothing. Run from an Orca terminal, the view then
+  goes back to it. A start that fails in a terminal Orca has no rendered
+  screen of says it may be a background one.
+
 ## [0.6.0] — 2026-11-23
 
 ### Added

@@ -21,7 +21,10 @@
 #           B-D) gets only objects, refs, logs, packed-refs(.lock, .new) and
 #           its own worktrees/<lane> (sandbox_workspace_write.writable_roots,
 #           which replaces any the user's codex config sets): hooks and config
-#           stay read-only. AGENT_CHECKOUT (default: the current directory) is
+#           stay read-only. A Reviewer (AGENT_LOOK, below) whose checkout is a
+#           worktree (lane A's on Orca) also gets the common dir's worktrees/
+#           and modules/: look's git worktree add and remove write there.
+#           AGENT_CHECKOUT (default: the current directory) is
 #           the agent's checkout, which decides this; add-lane.sh and
 #           bootstrap.sh set it. A lane in the main checkout (lane A, and
 #           a Reviewer, which works there) keeps its index, HEAD and rebase
@@ -158,10 +161,13 @@ agent_args() {
         [ -z "${AGENT_LOOK:-}" ] || extra+=(--add-dir "$AGENT_LOOK")
       else
         # These roots replace any in the user's codex config, and the run dir
-        # is listed here too in case they replace --add-dir's.
+        # is listed here too in case they replace --add-dir's. A Reviewer
+        # (AGENT_LOOK) also gets what look's git worktree add and remove
+        # write in the common dir: its worktrees/, and modules/ for
+        # submodules; still not its hooks or config.
         for p in ${RUN_DIR:+"$RUN_DIR"} "$common/objects" "$common/refs" "$common/logs" \
           "$common/packed-refs" "$common/packed-refs.lock" "$common/packed-refs.new" "$gitdir" \
-          ${AGENT_LOOK:+"$AGENT_LOOK"}; do
+          ${AGENT_LOOK:+"$common/worktrees" "$common/modules" "$AGENT_LOOK"}; do
           roots+="${roots:+,}$(toml_string "$p")"
         done
         extra+=(-c "sandbox_workspace_write.writable_roots=[$roots]")
@@ -272,6 +278,7 @@ start_agent_with_trust_retry() {
     2) return 1 ;;
   esac
   echo "agent start: $name exited again after it was started once more in pane $pane; read the pane for why, then start it again" >&2
+  pane_says "$pane" >&2
   return 1
 }
 
@@ -297,10 +304,23 @@ until_ready() {
     echo "agent start: $(runner_name) cannot say whether $name runs in $pane after $checks checks" >&2
   elif [ "$state" = shell ]; then
     echo "agent start: $name's terminal $pane shows a shell, not the agent, after $checks checks: its launch did not run, or it exited; read the terminal for why, then start it again" >&2
+    pane_says "$pane" >&2
   else
     echo "agent start: $name does not accept input in pane $pane after $checks checks ($state); it is left running in $pane: brief it once  $(runner_ready_hint "$name"), or end it and start it again" >&2
+    runner_pane_note "$pane" >&2
+    pane_says "$pane" >&2
   fi
   return 2
+}
+# What PANE shows last, for a start that failed: a launch that exited with an
+# error (a launcher refusing the model, say) leaves its words there. Its last
+# 5 lines that are not blank, indented under a heading; nothing when the
+# runner cannot read the pane, or it is blank.
+pane_says() {
+  local t; t=$(runner_pane_tail "$1" 30 2>/dev/null | grep -v '^[[:space:]]*$' | tail -5) || t=""
+  [ -n "$t" ] || return 0
+  echo "  $1 shows:"
+  printf '%s\n' "$t" | sed 's/^/    /'
 }
 
 # NAME's readiness: ready (idle or working, and interactive_ready), gone,
