@@ -1,4 +1,4 @@
-## [0.6.0] — 2026-11-23
+## [0.6.0] — 2026-12-22
 
 ### Added
 
@@ -15,3 +15,10 @@
 - An orchestrate run opens a second tab, `lanes`: lane A starts there, and lanes B–D join its grid in the order they are added.
 - Reviewers R1 and R2 run in the lanes tab's right column, when anything reviews, not in a `reviews` tab of their own; a run opened before this change keeps its reviews tab.
 - With session roles, a lane whose tasks name a role other than `code` or `review` goes to a third tab, `research`.
+- The kit's default Claude models: lanes and Reviewers run on claude-opus-5-6 (was claude-opus-5-5); preflight and claude reviewing a claude lane run on claude-fable-5-2 (was claude-fable-5-1).
+
+### Fixed
+
+- On Orca, a codex Reviewer whose checkout is a worktree may write the common git dir's `worktrees` and `modules`, so preflight's `look.sh` can add and remove its temp worktree.
+- With session roles, the launcher is asked before a claude Reviewer starts whether the `review` role allows its model. When the role refuses the kit's default, claude reviews on `REVIEWER_MODEL_CLAUDE`, with a tower note; any other refusal stops add-reviewer before anything is written. A start that fails shows what its terminal says last.
+- On Orca, every terminal opens with `--focus`: without it, Orca could fall back to a background terminal that took input and ran nothing. Run from an Orca terminal, the view then goes back to it.
