@@ -125,8 +125,7 @@ and `tower note`. See [docs/cli.md](docs/cli.md).
 tower has two parts: the CLI and the skills. Install the CLI one of three
 ways, then the skills. You never need Bun to use tower.
 
-**From git**, with Node ≥ 22.12 and nothing else. This installs the current
-version, 0.6.0, the one this page describes:
+**From git**, with Node ≥ 22.12 and nothing else:
 
 ```sh
 npm install -g github:phutschi/tower
@@ -135,14 +134,13 @@ npm install -g github:phutschi/tower
 tower is not on the npm registry yet.
 
 **A release binary** (macOS and Linux, arm64 or x64, no runtime needed). Each
-release carries `tower-<os>-<arch>` and a `SHA256SUMS` to check it against.
-The latest release is v0.5.0; 0.6.0 has no release yet, so for 0.6.0 install
-from git. Set `bin` to yours (`tower-darwin-arm64`, `tower-darwin-x64`,
-`tower-linux-x64` or `tower-linux-arm64`); the binary is installed only if its
-checksum matches:
+release carries `tower-<os>-<arch>` and a `SHA256SUMS` to check it against;
+take v0.6.0 or the latest. Set `bin` to yours (`tower-darwin-arm64`,
+`tower-darwin-x64`, `tower-linux-x64` or `tower-linux-arm64`); the binary is
+installed only if its checksum matches:
 
 ```sh
-v=v0.5.0; bin=tower-darwin-arm64
+v=v0.6.0; bin=tower-darwin-arm64
 curl -fLO https://github.com/phutschi/tower/releases/download/$v/$bin
 curl -fLO https://github.com/phutschi/tower/releases/download/$v/SHA256SUMS
 shasum -a 256 -c --ignore-missing SHA256SUMS &&
@@ -153,10 +151,9 @@ On Linux, check with `sha256sum -c --ignore-missing SHA256SUMS` instead. Put
 `~/.local/bin` on your `PATH` if it is not.
 
 **From a clone** (`git clone https://github.com/phutschi/tower`),
-`./install.sh` installs the plugin and links the skills for Codex. It needs
-herdr or Orca, git, python3 and node, and stops if one is missing. When tower
-is missing it fetches and checks the release binary of the clone's version.
-That is 0.6.0, which has no release yet: install tower from git first.
+`./install.sh` fetches and checks the release binary when tower is missing,
+installs the plugin, and links the skills for Codex. It needs herdr or Orca,
+git, python3 and node, and stops if one is missing.
 
 **The skills** ship as a plugin for Claude Code and Cursor:
 
