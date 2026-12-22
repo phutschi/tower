@@ -1,6 +1,8 @@
-1	The widget model	packages/core
-2	The widget list	apps/web
-3	Rename a widget	apps/web
-4	The widget API	apps/api
-5	Widget search	apps/api
-6	The audit log	apps/api
+1	The widget model
+2	The widget list
+3	Rename a widget
+4	The widget API
+5	Widget search
+6	The audit log
+7	Import from CSV
+8	Export to CSV
