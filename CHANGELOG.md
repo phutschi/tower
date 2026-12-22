@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The kit's default Claude models: lanes and Reviewers run on claude-opus-5-6
+  (was claude-opus-5-5); preflight and claude reviewing a claude lane run on
+  claude-fable-5-2 (was claude-fable-5-1).
+
 ## [0.6.0] — 2026-11-23
 
 ### Added
